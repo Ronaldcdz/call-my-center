@@ -115,11 +115,14 @@ export function payForDay(day: Day, entries: Entry[], terms: Terms): DayPay {
 
   const shift = shiftOf(day)
   const extras = of('extra')
+  /** On a holiday every hour is paid double, also the ones written down before marking it. */
+  const isDouble = (extra: Entry) => extra.double || day.holiday
   const vacations = of('vacation')
   const vtos = of('vto')
 
   if (day.holiday && !shift && extras.length === 0) {
-    minutes.holidayOff = normal
+    // A day off that is also a holiday was not going to be paid.
+    if (day.scheduled) minutes.holidayOff = normal
     return result(none, none, none, 0, 0)
   }
 
@@ -141,7 +144,7 @@ export function payForDay(day: Day, entries: Entry[], terms: Terms): DayPay {
     )
 
   for (const extra of extras) {
-    minutes[extra.double ? 'extraDouble' : 'extra'] += length(extra) - lunchInside(extra)
+    minutes[isDouble(extra) ? 'extraDouble' : 'extra'] += length(extra) - lunchInside(extra)
   }
 
   const vtoMinutes = shift ? sum(vtos.map((vto) => overlap(vto, shift))) : 0
@@ -149,7 +152,7 @@ export function payForDay(day: Day, entries: Entry[], terms: Terms): DayPay {
     ? day.holiday
       ? 'holidayWorked'
       : 'regular'
-    : extras[0]?.double
+    : extras[0] && isDouble(extras[0])
       ? 'extraDouble'
       : 'extra'
 

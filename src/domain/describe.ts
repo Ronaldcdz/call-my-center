@@ -42,10 +42,14 @@ const overIn = (pay: DayPay, breakWord: string) =>
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
+const isHolidayOnDayOff = ({ day }: DayState, pay: DayPay) =>
+  day !== null && day.holiday && !day.scheduled && pay.paidMinutes === 0
+
 /** What happened that day, in a few words, for the table on a computer. */
 export function dayStory(state: DayState, pay: DayPay): string {
   if (state.day?.upvto) return 'UPVTO'
   const { minutes } = pay
+  if (isHolidayOnDayOff(state, pay)) return 'Feriado en día libre'
   const parts = [
     ...(minutes.holidayOff ? ['feriado sin trabajar'] : []),
     ...(minutes.holidayWorked ? ['feriado trabajado'] : []),
@@ -67,6 +71,7 @@ export function dayLine(state: DayState, pay: DayPay): { text: string; over: str
     ? `${duration(pay.overMinutes)} de más en ${overIn(pay, 'break')}`
     : ''
   if (state.day?.upvto) return { text: 'UPVTO, sin pago', over }
+  if (isHolidayOnDayOff(state, pay)) return { text: 'Feriado en día libre', over }
   const only = [
     ...(minutes.holidayOff ? ['Feriado sin trabajar'] : []),
     ...(minutes.holidayWorked ? ['Feriado trabajado'] : []),
@@ -125,7 +130,7 @@ export function dayRows(state: DayState, pay: DayPay): DayRow[] {
     })
   for (const extra of of('extra'))
     rows.push({
-      name: extra.double ? 'Extra al doble' : 'Hora extra',
+      name: extra.double || day.holiday ? 'Extra al doble' : 'Hora extra',
       detail: timeRange(extra),
       effect: duration(length(extra)),
       bad: false,
@@ -240,7 +245,7 @@ export function describeEffect(state: DayState, draft: Draft, context: EditConte
     case 'extra':
       return say(
         change(difference),
-        `${size} a ${rd(draft.double ? terms.double : terms.hourly)} la hora.${allowedDispo}`,
+        `${size} a ${rd(draft.double || result.state.day?.holiday ? terms.double : terms.hourly)} la hora.${allowedDispo}`,
       )
     case 'vacation': {
       const worked = after.minutes.regular + after.minutes.holidayWorked

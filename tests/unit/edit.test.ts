@@ -10,6 +10,7 @@ import {
   type Draft,
 } from '@/domain/edit'
 import {
+  at,
   contextFor,
   designFortnight,
   draft,
@@ -239,6 +240,46 @@ describe('textos', () => {
     expect(effect(state, draft('vto', '16:15', '18:00', { id: 'v' }))).toBe(
       'Se restan RD$420. El VTO no se paga: 1 h 45 min.',
     )
+  })
+
+  it('el turno se puede cambiar aunque haya un break dentro de una hora extra', () => {
+    const state = write(context, [
+      draft('extra', '18:00', '22:00'),
+      { ...draft('break', '20:00', '20:15'), id: 'extra-break' },
+    ])
+    expect(write(context, [draft('shift', '9:30', '18:00')], state).day?.start).toBe(at('9:30'))
+  })
+
+  it('al cambiar el turno, el lunch de siempre busca otro hueco en vez de perderse', () => {
+    const state = write(context, [draft('meeting', '13:30', '14:00')])
+    const shorter = write(context, [draft('shift', '9:00', '17:30')], state)
+    expect(kinds(shorter)).toContain('lunch')
+    expect(payFor(context, shorter).paidMinutes).toBe(7.5 * 60)
+  })
+
+  it('no deja un break suelto al acortar la hora extra', () => {
+    const state = write(context, [
+      { ...draft('extra', '18:00', '22:00'), id: 'late' },
+      { ...draft('break', '20:00', '20:15'), id: 'extra-break' },
+    ])
+    expect(problem(state, { ...draft('extra', '18:00', '19:00'), id: 'late' })).toBe(
+      'Tu break de 8:00 a 8:15 queda fuera de esa hora extra. Cámbialo primero.',
+    )
+  })
+
+  it('marcar feriado también paga doble la extra que ya estaba', () => {
+    const state = write(context, [draft('extra', '18:00', '20:00')])
+    const holiday = setHoliday(state, true, context)
+    expect(payFor(context, holiday).net).toBe(10 * 480_00 * 60)
+    expect(payFor(context, setHoliday(holiday, false, context)).net).toBe(10 * 240_00 * 60)
+  })
+
+  it('un feriado en un día libre no suma si no se trabajó', () => {
+    const saturday = contextFor('2026-12-19')
+    const state = setHoliday(nothing, true, saturday)
+    const pay = payFor(saturday, state)
+    expect(pay.net).toBe(0)
+    expect(dayStory(state, pay)).toBe('Feriado en día libre')
   })
 
   it('avisa cuando trabajar menos deja menos dispo', () => {

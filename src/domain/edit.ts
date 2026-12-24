@@ -59,6 +59,10 @@ const PAUSES: EntryKind[] = ['break', 'lunch', 'meeting']
 const isPause = (kind: DraftKind): kind is 'break' | 'lunch' | 'meeting' =>
   PAUSES.includes(kind as EntryKind)
 
+/** Whether something falls completely inside one of these stretches of work. */
+const fits = (range: Range, work: Range[]) =>
+  work.some((block) => overlap(block, range) === length(range))
+
 const fail = (problem: string): EditResult => ({ ok: false, problem })
 const done = (day: Day | null, entries: Entry[]): EditResult => ({
   ok: true,
@@ -102,22 +106,31 @@ function placeInDay(range: Range, day: Day): Range {
   return shift && range.end <= shift.start && late.start < shift.end ? late : range
 }
 
+/** The free spot of the shift closest to where a pause usually goes. */
+function freeSpot(pause: Entry, busy: Range[], shift: Range | null): Range | undefined {
+  const size = length(pause)
+  return [
+    { start: pause.start, end: pause.end },
+    ...busy.flatMap((other) => [
+      { start: other.end, end: other.end + size },
+      { start: other.start - size, end: other.start },
+    ]),
+  ]
+    .filter((spot) => shift && spot.start >= shift.start && spot.end <= shift.end)
+    .filter((spot) => busy.every((other) => overlap(spot, other) === 0))
+    .sort((a, b) => Math.abs(a.start - pause.start) - Math.abs(b.start - pause.start))[0]
+}
+
+const NO_ROOM = 'No queda espacio para tus otras pausas. Cámbialas primero.'
+
 /** Moves the usual pauses out of the way of something the person did write down. */
 function settle(entries: Entry[], fixed: Entry, day: Day): Entry[] | null {
   const kept = entries.filter((entry) => !(entry.assumed && overlap(entry, fixed) > 0))
   const pushed = entries.filter((entry) => entry.assumed && overlap(entry, fixed) > 0)
   const shift = shiftOf(day)
   for (const entry of pushed) {
-    const size = length(entry)
     const busy = [fixed, ...kept].filter(({ kind }) => isPause(kind))
-    const free = busy
-      .flatMap((other) => [
-        { start: other.end, end: other.end + size },
-        { start: other.start - size, end: other.start },
-      ])
-      .filter((spot) => shift && spot.start >= shift.start && spot.end <= shift.end)
-      .filter((spot) => busy.every((other) => overlap(spot, other) === 0))
-      .sort((a, b) => Math.abs(a.start - entry.start) - Math.abs(b.start - entry.start))[0]
+    const free = freeSpot(entry, busy, shift)
     if (!free) return null
     kept.push({ ...entry, ...free })
   }
@@ -173,7 +186,9 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
     const confirmed = others.filter((entry) => !entry.assumed)
     const outside = confirmed.find(
       (entry) =>
-        entry.kind !== 'note' && entry.kind !== 'extra' && overlap(entry, range) < length(entry),
+        entry.kind !== 'note' &&
+        entry.kind !== 'extra' &&
+        !fits(entry, isPause(entry.kind) ? [range, ...extras] : [range]),
     )
     if (outside)
       return fail(
@@ -186,8 +201,10 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
     )
     let entries = confirmed
     for (const usual of missing) {
-      if (entries.every((entry) => !isPause(entry.kind) || overlap(entry, usual) === 0))
-        entries = [...entries, usual]
+      const busy = entries.filter(({ kind }) => isPause(kind))
+      const free = freeSpot(usual, busy, range)
+      if (!free) return fail(NO_ROOM)
+      entries = [...entries, { ...usual, ...free }]
     }
     return done(next, entries)
   }
@@ -210,12 +227,12 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
 
   if (isPause(draft.kind)) {
     if (work.length === 0) return fail('Primero anota las horas que trabajaste ese día.')
-    if (!work.some((block) => overlap(block, entry) === length(entry)))
+    if (!fits(entry, work))
       return fail(`Esa hora está fuera de tu turno, de ${timeRange(work[0]!)}.`)
     const clash = crossing(['break', 'lunch', 'meeting'])
     if (clash) return crosses(clash)
     const settled = settle(others, entry, day)
-    if (!settled) return fail('No queda espacio para tus otras pausas. Cámbialas primero.')
+    if (!settled) return fail(NO_ROOM)
     return done(day, [...settled, entry])
   }
 
@@ -232,7 +249,15 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
     if (shift && overlap(shift, entry) > 0)
       return fail(`Esas horas ya están en tu turno, de ${timeRange(shift)}.`)
     const clash = crossing(['extra', 'vacation'])
-    return clash ? crosses(clash) : done(day, [...others, entry])
+    if (clash) return crosses(clash)
+    const stray = others.find(
+      ({ kind, ...range }) => isPause(kind) && !fits(range, [...work, entry]),
+    )
+    if (stray)
+      return fail(
+        `${capital(spoken[stray.kind])} de ${timeRange(stray)} queda fuera de esa hora extra. Cámbialo primero.`,
+      )
+    return done(day, [...others, entry])
   }
 
   // Vacation: a whole day replaces the shift; a part of it is only counted apart.

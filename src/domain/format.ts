@@ -95,7 +95,11 @@ export const toMoneyField = (cents: number) =>
 
 /** Cents from what was typed, or null when it is not an amount. */
 export function fromMoneyField(text: string): number | null {
-  const value = text.trim().replaceAll(',', '')
+  const typed = text.trim()
+  // 1,240.50 or 240,50: some phones only offer the comma for the cents.
+  const value = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(typed)
+    ? typed.replaceAll(',', '')
+    : typed.replace(/,(\d{1,2})$/, '.$1')
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(value)) return null
   return Math.round(Number(value) * 100)
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fromMoneyField } from '@/domain/format'
 import { addDays, eachDay, isIsoDate, localDate, startOfWeek } from '@/domain/dates'
 import { nextPeriod, periodFor, periodProblem, previousPeriod } from '@/domain/periods'
 import { isSummerTime, nextTimeChange, usualPauses, usualShift } from '@/domain/schedule'
@@ -120,4 +121,19 @@ describe('fechas', () => {
     expect(isIsoDate('2028-02-29')).toBe(true)
     expect(isIsoDate('hoy')).toBe(false)
   })
+})
+
+describe('campos de dinero', () => {
+  it.each([
+    ['240', 240_00],
+    ['240.5', 240_50],
+    ['240,50', 240_50],
+    ['1,240', 1240_00],
+    ['1,240.50', 1240_50],
+    [' 0 ', 0],
+    ['', null],
+    ['1.240,50', null],
+    ['12,34,5', null],
+    ['no sé', null],
+  ])('"%s"', (text, cents) => expect(fromMoneyField(text)).toBe(cents))
 })

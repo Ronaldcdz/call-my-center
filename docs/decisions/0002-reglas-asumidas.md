@@ -11,6 +11,7 @@
 | Un VTO encima de una pausa la anula: ese tiempo ya no se paga | `payForDay` |
 | El dispo que toca es proporcional a lo trabajado (20 min por 8 h, extra incluida), redondeado al minuto | `payForDay` |
 | Un feriado sin trabajar paga un día normal; trabajado, doble | `payForDay` |
+| Un feriado que cae en un día no agendado no suma nada si no se trabajó. En un feriado, toda hora extra es doble | `payForDay` |
 | Vacaciones, feriado sin trabajar y UPVTO valen el turno habitual que había al anotarlos, aunque el horario cambie después | `usualStart` y `usualEnd` de cada día |
 | Las pausas de siempre son break a las 2 h 30 min, lunch a las 4 h 30 min y break a las 7 h de entrar. Un turno de hasta 5 h no lleva lunch | `usualPauses`, en `src/domain/schedule.ts` |
 | Un día agendado no suma hasta que se anota algo o se toca "Anotar mi turno". Lo primero que se anota trae el turno y sus pausas de siempre | `startingPoint`, en `src/domain/edit.ts` |
