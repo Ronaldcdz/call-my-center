@@ -1,0 +1,24 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Only what is not the default. `supabase config push` leaves alone whatever is not written here,
+  // so Google can be set up in the dashboard without this file undoing it (docs/google.md).
+  "project_id": "horas-call-center",
+  "db": { "major_version": 17 },
+  "auth": {
+    "site_url": "http://localhost:5173",
+    "additional_redirect_urls": ["http://localhost:5173/ajustes", "http://localhost:4173/ajustes"],
+    // The tests need people who can sign in without Google. Only on this machine.
+    "email": { "enable_confirmations": false }
+  },
+  "remotes": {
+    "production": {
+      "project_id": "wgnbajzrgdolauaclhun",
+      "auth": {
+        "site_url": "https://call-my-center.vercel.app",
+        "additional_redirect_urls": ["https://call-my-center.vercel.app/ajustes"],
+        // Google is the only way in.
+        "email": { "enabled": false, "enable_confirmations": true }
+      }
+    }
+  }
+}
