@@ -70,6 +70,7 @@ async function dropOwnSetup(db: HoursDb) {
 /**
  * One device deleted a day and another wrote on it: whatever came last stays. Something written
  * after the deletion brings the day back as it was, and what was written before goes with it.
+ * At the very same time, what was written stays: a deletion can be repeated, lost notes cannot.
  */
 async function settleDeletedDays(db: HoursDb) {
   const deleted = (await db.days.toArray()).filter((day) => day.deleted)
@@ -82,7 +83,7 @@ async function settleDeletedDays(db: HoursDb) {
     if (orphans.length === 0) continue
     const updatedAt = await nextStamp(db)
     const change = { updatedAt, dirty: 1 } as const
-    if (orphans.some((entry) => entry.updatedAt > day.updatedAt)) {
+    if (orphans.some((entry) => entry.updatedAt >= day.updatedAt)) {
       const together = (await db.entries.where('date').equals(day.date).toArray()).filter(
         (entry) => entry.deleted && entry.updatedAt === day.updatedAt,
       )

@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { HoursDb, TABLES } from '@/data/db'
 import {
   forgetAll,
@@ -227,6 +227,27 @@ describe('sincronizar', () => {
         'lunch',
         'meeting',
       ])
+    }
+  })
+
+  it('si se borra y se escribe en el mismo instante, no se pierde lo escrito', async () => {
+    const user = await createUser()
+    const [phone, computer] = [newDevice(), newDevice()]
+    await saveDay(phone, date, ordinary)
+    await sync(phone, user)
+    await sync(computer, user)
+    const wrote = write(context, [draft('meeting', '15:00', '15:30')], ordinary)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000)
+    await saveDay(phone, date, { day: null, entries: [] })
+    await saveDay(computer, date, wrote)
+    clock.mockRestore()
+    await sync(phone, user)
+    await sync(computer, user)
+    await sync(phone, user)
+    for (const db of [phone, computer]) {
+      const state = await stateOf(db)
+      expect(state.day).toEqual(wrote.day)
+      expect(state.entries).toHaveLength(4)
     }
   })
 
