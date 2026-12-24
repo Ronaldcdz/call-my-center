@@ -127,6 +127,25 @@ test('agregar, corregir y borrar fechas de cobro', async ({ page, isMobile }) =>
   await expect(longer).toBeVisible()
 })
 
+test('las fechas de cobro que se escriben no se borran si algo más se guarda', async ({
+  page,
+  isMobile,
+}) => {
+  await openWithData(page, '/ajustes')
+  if (isMobile) await page.getByRole('button', { name: 'Agregar otra fecha' }).click()
+  const until = page.getByLabel('Hasta', { exact: true })
+  await expect(until).toHaveValue('2027-01-01')
+  await until.fill('2027-01-05')
+  await until.blur()
+  // This saves by itself, and the list of dates is read again.
+  const saturday = page.getByRole('button', { name: 'Sáb', exact: true })
+  await saturday.click()
+  await expect(saturday).toHaveAttribute('aria-pressed', 'true')
+  await expect(until).toHaveValue('2027-01-05')
+  await page.getByRole('button', { name: 'Agregar fecha' }).click()
+  await expect(page.getByRole('button', { name: /19 de diciembre al 5 de enero/ })).toBeVisible()
+})
+
 test('descargar una copia, borrar todo y restaurarla', async ({ page }) => {
   await openWithData(page, '/ajustes')
   const downloading = page.waitForEvent('download')
