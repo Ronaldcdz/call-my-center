@@ -1,0 +1,14 @@
+dist
+dist-e2e
+dev-dist
+coverage
+bun.lock
+privado
+notas-de-voz
+docs
+supabase/.temp
+supabase/config.jsonc
+test-results
+playwright-report
+src/data/database.types.ts
+*.d.ts
