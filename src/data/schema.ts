@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { isIsoDate } from '@/domain/dates'
 
+// Zod builds faster checks with `eval`, which the published security policy does not allow.
+z.config({ jitless: true })
+
 /** The shape of everything saved, checked when a copy is imported or something arrives by sync. */
 const isoDate = z.string().refine(isIsoDate, 'fecha inválida')
 const cents = z.int().min(0).max(100_000_000)

@@ -2,7 +2,7 @@ import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { liveQuery } from 'dexie'
 import { computed, ref } from 'vue'
 import { forgetAll } from '@/data/repo'
-import { OtherAccountError, pendingCount, syncOnce, unlink } from '@/sync/engine'
+import { OtherAccountError, pendingCount, syncOnce, UnlinkedError, unlink } from '@/sync/engine'
 import { supabaseRemote } from '@/sync/remote'
 import { forgetDraft } from './draft'
 import { db, useHours } from './hours'
@@ -87,12 +87,15 @@ async function runSync(): Promise<void> {
     syncState.value = 'syncing'
     const remote = supabaseRemote(await getClient())
     // One tab at a time, so two of them do not send the same thing.
-    await navigator.locks.request('sync', () => syncOnce(db, remote, id))
+    await navigator.locks.request('sync', async () => {
+      if (user.value?.id === id) await syncOnce(db, remote, id)
+    })
     syncState.value = 'idle'
     lastSync.value = new Date()
     problem.value = ''
     retryIn = RETRY_FIRST
   } catch (error) {
+    if (error instanceof UnlinkedError || user.value?.id !== id) return
     if (error instanceof OtherAccountError) {
       problem.value =
         'Este equipo tiene los datos de otra cuenta. Entra con esa, o borra los datos de este equipo primero.'

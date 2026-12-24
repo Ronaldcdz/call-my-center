@@ -90,7 +90,9 @@ const replaced = computed(() =>
 )
 
 function pick(kind: DraftKind) {
-  draft.value = { ...defaultDraft(kind, view.value.state, context.value), note: draft.value.note }
+  const next = defaultDraft(kind, view.value.state, context.value)
+  // What was typed comes along, but it does not erase the note of something already saved.
+  draft.value = { ...next, note: next.note || draft.value.note }
   dispoText.value = String(draft.value.dispo)
 }
 
@@ -124,10 +126,11 @@ const title = computed(() =>
       : KIND_NAMES[draft.value.kind]
     : 'Agregar a tu día',
 )
-const rates = computed(() => [
-  { double: false, name: 'Día de semana', rate: context.value.terms.hourly },
-  { double: true, name: 'No agendado o feriado', rate: context.value.terms.double },
-])
+const rates = computed(() => {
+  const double = { double: true, name: 'No agendado o feriado', rate: context.value.terms.double }
+  if (view.value.state.day?.holiday) return [double]
+  return [{ double: false, name: 'Día de semana', rate: context.value.terms.hourly }, double]
+})
 
 watch(
   [draft, date],
@@ -137,7 +140,11 @@ watch(
   },
   { immediate: true, deep: true },
 )
-onUnmounted(() => (openDraft.value = null))
+onUnmounted(() => {
+  openDraft.value = null
+  // Leaving in any way discards it. Turning the phone also remounts the form, and that is not leaving.
+  if (route.name !== 'add') forgetDraft()
+})
 
 function close() {
   forgetDraft()
@@ -276,7 +283,7 @@ async function remove() {
           v-for="rate in rates"
           :key="rate.name"
           type="button"
-          :aria-pressed="draft.double === rate.double"
+          :aria-pressed="rates.length === 1 || draft.double === rate.double"
           class="min-h-14.5 rounded-[10px] border-2 border-plum-300 px-3 py-1.5 text-left text-sm leading-[1.3] font-medium aria-pressed:border-plum-900 aria-pressed:bg-kind-extra"
           @click="draft = { ...draft, double: rate.double }"
         >

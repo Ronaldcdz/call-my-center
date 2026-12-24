@@ -42,8 +42,7 @@ const week = computed(() => {
 const shift = computed(() => (view.value.state.day ? shiftOf(view.value.state.day) : null))
 const isToday = computed(() => date.value === today.value)
 const hasTimeline = computed(
-  () =>
-    view.value.state.day !== null || view.value.usual !== null || view.value.state.entries.length,
+  () => view.value.usual !== null || shift.value !== null || view.value.state.entries.length > 0,
 )
 </script>
 

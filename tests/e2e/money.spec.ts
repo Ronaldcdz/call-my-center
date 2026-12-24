@@ -63,6 +63,27 @@ test('un aumento vale desde su fecha, o para todo si estaba mal puesto', async (
   await expect(dayPay(page)).toHaveText('RD$2,037')
 })
 
+test('tarifa y descuentos juntos se guardan los dos, y lo que se escribe no se borra solo', async ({
+  page,
+}) => {
+  await openWithData(page, '/ajustes')
+  await page.getByLabel('Hora normal').fill('260')
+  // This one saves by itself, and refreshes the screen.
+  await page.getByRole('button', { name: 'Sáb', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Sáb', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByLabel('Hora normal')).toHaveValue('260')
+  await page.getByLabel('Otros descuentos por cobro').fill('500')
+  await page.getByLabel(/Para todos los días/).check()
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByLabel('Hora normal')).toHaveValue('260')
+  await expect(page.getByLabel('Otros descuentos por cobro')).toHaveValue('500')
+})
+
 test('otros descuentos, horario y días agendados', async ({ page }) => {
   await openWithData(page, '/ajustes')
   await page.getByLabel('Otros descuentos por cobro').fill('500')

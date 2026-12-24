@@ -64,7 +64,7 @@ export default defineConfig({
     ...(webkitInDocker
       ? [
           {
-            command: `docker run --rm --init --network host --ipc host --name call-my-center-webkit -v ${process.cwd()}/node_modules:/work/node_modules:ro -w /work mcr.microsoft.com/playwright:v1.65.1-noble node node_modules/@playwright/test/cli.js run-server --host 127.0.0.1 --port ${WEBKIT_PORT}`,
+            command: `exec docker run --rm --init --network host --ipc host --name call-my-center-webkit -v ${process.cwd()}/node_modules:/work/node_modules:ro -w /work mcr.microsoft.com/playwright:v1.65.1-noble node node_modules/@playwright/test/cli.js run-server --host 127.0.0.1 --port ${WEBKIT_PORT}`,
             port: WEBKIT_PORT,
             gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
           },

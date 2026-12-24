@@ -6,7 +6,6 @@ import { toField } from '@/domain/format'
 import type { Block } from '@/domain/timeline'
 import type { IsoDate } from '@/domain/types'
 import { contextOf, dayOf, useHours } from './hours'
-import { useView } from './view'
 
 export function useSay() {
   const toast = useToast()
@@ -34,14 +33,13 @@ export function useDayActions() {
   const router = useRouter()
   const say = useSay()
   const { saveDay } = useHours()
-  const { queryFor } = useView()
 
   async function change(date: IsoDate, state: DayState, message: string) {
     say(message, await saveDay(date, state))
   }
 
   const openForm = (date: IsoDate, query: Record<string, string> = {}) =>
-    router.push({ name: 'add', query: { ...queryFor(date), ...query } })
+    router.push({ name: 'add', query: { dia: date, ...query } })
 
   return {
     change,

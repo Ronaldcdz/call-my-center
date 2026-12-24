@@ -27,8 +27,12 @@ const open = ref(false)
 const replacing = ref<string>()
 const draft = ref(suggestion())
 const problem = ref<string | null>(null)
+let suggested = JSON.stringify(draft.value)
 watch(periods, () => {
-  if (!replacing.value) draft.value = suggestion()
+  const untouched = JSON.stringify(draft.value) === suggested
+  const next = suggestion()
+  suggested = JSON.stringify(next)
+  if (untouched && !replacing.value) draft.value = next
 })
 
 function edit(period: Period) {

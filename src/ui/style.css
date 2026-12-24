@@ -169,3 +169,10 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* On a narrow screen the clock covers the time, and touching the field already opens it. */
+@media (width < 64rem) {
+  input[type='time']::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}

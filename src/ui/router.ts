@@ -27,10 +27,13 @@ export const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  const { ready, failed } = useHours()
+  const { ready, failed, today } = useHours()
   // What Google sends back is used once (account.ts) and must not stay in the history.
   if (['code', 'error'].some((name) => name in to.query))
     return { path: to.path, query: {}, replace: true }
+  // The form keeps its day in the address: open past midnight, it still belongs to the day before.
+  if (to.name === 'add' && !to.query.dia)
+    return { path: to.path, query: { dia: today.value, ...to.query }, replace: true }
   if (failed.value || to.name === 'privacy') return true
   if (!ready.value && to.name !== 'welcome') return { name: 'welcome', replace: true }
   if (ready.value && to.name === 'welcome') return { name: 'today', replace: true }

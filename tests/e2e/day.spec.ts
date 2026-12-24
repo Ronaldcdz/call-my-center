@@ -160,3 +160,60 @@ test('moverse entre días y semanas, y volver a hoy', async ({ page }) => {
   await page.getByRole('button', { name: 'Semana siguiente' }).click()
   await expect(page.getByText('19 de diciembre al 1 de enero').first()).toBeVisible()
 })
+
+test('salir del formulario con Atrás descarta lo que se escribía', async ({ page }) => {
+  await openWithData(page)
+  await openAdd(page)
+  await setTimes(page, '10:00', '10:45')
+  await page.goBack()
+  await expect(dayPay(page)).toBeVisible()
+  await openAdd(page)
+  await expect(page.getByLabel('Desde', { exact: true })).toHaveValue('11:30')
+})
+
+test('un formulario abierto pasada la medianoche guarda en el día en que se abrió', async ({
+  page,
+}) => {
+  await openWithData(page)
+  await openAdd(page)
+  await setTimes(page, '16:00', '16:20')
+  await page.clock.setFixedTime(new Date('2026-12-18T00:01:00-04:00'))
+  // What the app does by itself every 30 seconds and when it is opened again.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText('Jueves 17 de diciembre').first()).toBeVisible()
+  await save(page)
+  await expect(page.getByRole('heading', { name: 'Jueves 17 de diciembre' })).toBeVisible()
+  await expect(dayPay(page)).toHaveText('RD$1,840')
+})
+
+test('corregir el lunch desde Agregar conserva su nota', async ({ page }) => {
+  await openWithData(page, '/?dia=2026-12-14')
+  for (const [end, note] of [
+    ['14:35', 'Se cayó el sistema'],
+    ['14:40', ''],
+  ] as const) {
+    await openAdd(page)
+    await pickKind(page, 'Lunch')
+    await page.getByLabel('Hasta', { exact: true }).fill(end)
+    if (note) await page.getByLabel('Nota (opcional)').fill(note)
+    await save(page)
+    await expect(dayPay(page)).toBeVisible()
+  }
+  await openAdd(page)
+  await pickKind(page, 'Lunch')
+  await expect(page.getByLabel('Nota (opcional)')).toHaveValue('Se cayó el sistema')
+})
+
+test('un feriado trabajado como hora extra no ofrece reemplazarlo por el turno', async ({
+  page,
+}) => {
+  await openWithData(page, '/?dia=2026-12-22')
+  await page.getByRole('switch', { name: /Es feriado/ }).click()
+  await expect(page.getByRole('button', { name: 'Trabajé este feriado' })).toBeVisible()
+  await openAdd(page)
+  await pickKind(page, 'Hora extra')
+  await setTimes(page, '09:00', '13:00')
+  await save(page)
+  await expect(dayPay(page)).toHaveText('RD$1,920')
+  await expect(page.getByRole('button', { name: 'Trabajé este feriado' })).toHaveCount(0)
+})

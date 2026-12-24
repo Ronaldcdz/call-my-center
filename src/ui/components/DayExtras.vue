@@ -22,7 +22,12 @@ const { workDay, toggleHoliday, openKind } = useDayActions()
       </p>
     </template>
     <button
-      v-else-if="view.usual && view.state.day?.holiday && !view.pay?.minutes.holidayWorked"
+      v-else-if="
+        view.usual &&
+        view.state.day?.holiday &&
+        view.state.day.start === null &&
+        view.state.entries.every(({ kind }) => kind === 'note')
+      "
       type="button"
       class="pill pill-line w-full"
       @click="workDay(view.date)"

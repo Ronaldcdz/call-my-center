@@ -30,7 +30,14 @@ const read = () => ({
   dispo: String(current.value.dispo),
 })
 const text = ref(read())
-watch([current, settings], () => (text.value = read()))
+let shown = read()
+/** Something else was saved, here or on another device: only what is not being typed follows it. */
+watch([current, settings], () => {
+  const now = read()
+  for (const field of Object.keys(now) as (keyof typeof now)[])
+    if (text.value[field] === shown[field]) text.value[field] = now[field]
+  shown = now
+})
 
 const parsed = computed(() => ({
   hourly: fromMoneyField(text.value.hourly),
@@ -79,9 +86,12 @@ async function save() {
     dispo: dispo!,
   }
   const useDate = hasDays.value && scope.value === 'from'
-  if (termsChanged.value && useDate && !since.value) return
+  // Saving refreshes the screen, so what has to be saved is decided before the first one.
+  const newTerms = termsChanged.value
+  if (newTerms && useDate && !since.value) return
   if (other !== settings.value.otherDeductions) await saveSettings({ otherDeductions: other! })
-  if (termsChanged.value) await (useDate ? saveTerms(next) : replaceTerms(next))
+  if (newTerms) await (useDate ? saveTerms(next) : replaceTerms(next))
+  text.value = read()
   say('Cambios guardados')
 }
 </script>
