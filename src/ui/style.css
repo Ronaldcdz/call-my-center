@@ -1,0 +1,171 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+@import '@fontsource-variable/figtree';
+
+@theme static {
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+
+  /* The purple of the design is 900; the rest are around it, for Nuxt UI. */
+  --color-plum-50: #f4eef7;
+  --color-plum-100: #e6dfea;
+  --color-plum-200: #e2d3ea;
+  --color-plum-300: #c9bcd1;
+  --color-plum-400: #a894b3;
+  --color-plum-500: #8b7896;
+  --color-plum-600: #6e4d7e;
+  --color-plum-700: #5d3b70;
+  --color-plum-800: #4a2a5c;
+  --color-plum-900: #3b1d4a;
+  --color-plum-950: #24122e;
+
+  --color-mauve-50: #faf8fb;
+  --color-mauve-100: #f4eef7;
+  --color-mauve-200: #e6dfea;
+  --color-mauve-300: #c9bcd1;
+  --color-mauve-400: #8b7896;
+  --color-mauve-500: #6a5874;
+  --color-mauve-600: #574761;
+  --color-mauve-700: #24122e;
+  --color-mauve-800: #24122e;
+  --color-mauve-900: #24122e;
+  --color-mauve-950: #1a0c22;
+
+  --color-ink: #24122e;
+  --color-soft: #6a5874;
+  --color-line: #e6dfea;
+  --color-haze: #f4eef7;
+  --color-pink: #ff8fa3;
+  --color-pink-light: #ffb3c0;
+  --color-wine: #9c1f3a;
+
+  /* One colour for each thing that can happen in a day. */
+  --color-kind-work: #cfe2f8;
+  --color-kind-break: #ffd0d2;
+  --color-kind-lunch: #c3efdc;
+  --color-kind-dispo: #e4d6f2;
+  --color-kind-meeting: #ffe3a8;
+  --color-kind-vto: #e6e3e8;
+  --color-kind-upvto: #d9d4dd;
+  --color-kind-note: #f4eef7;
+  --color-kind-extra: #cfe2f8;
+  --color-kind-vacation: #cdeef0;
+  --color-kind-holiday: #ffe3a8;
+}
+
+:root {
+  --ui-primary: var(--color-plum-900);
+  --ui-radius: 0.3125rem;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: #fff;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    line-height: 1.35;
+    overscroll-behavior-y: none;
+  }
+  h1,
+  h2,
+  h3,
+  strong {
+    font-weight: 600;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-plum-700);
+    outline-offset: 2px;
+  }
+  .on-dark :focus-visible {
+    outline-color: #fff;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility field {
+  width: 100%;
+  min-width: 0;
+  height: 3rem;
+  border: 1px solid var(--color-plum-500);
+  border-radius: 10px;
+  padding: 0 12px;
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 1rem;
+  font-weight: 500;
+  appearance: none;
+  &[aria-invalid='true'] {
+    border: 2px solid var(--color-wine);
+  }
+  &::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  @media (width >= 64rem) {
+    height: 2.75rem;
+  }
+}
+
+@utility pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 3rem;
+  padding: 0 24px;
+  border-radius: 24px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+@utility pill-main {
+  background: var(--color-pink);
+  color: var(--color-ink);
+  @media (hover: hover) {
+    &:not(:disabled):hover {
+      background: #ff7d94;
+    }
+  }
+}
+
+@utility pill-line {
+  border: 2px solid var(--color-plum-900);
+  background: #fff;
+  color: var(--color-plum-900);
+  @media (hover: hover) {
+    &:not(:disabled):hover {
+      background: var(--color-haze);
+    }
+  }
+}
+
+@utility icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+}
+
+@utility link {
+  color: var(--color-plum-900);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
