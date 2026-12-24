@@ -20,4 +20,5 @@ Para tener cuentas en desarrollo, copia `.env.example` a `.env` con los datos qu
 - Guía de uso: [docs/guia.md](docs/guia.md)
 - Reglas de pago y alcance: [docs/plan.md](docs/plan.md)
 - Conectar Google: [docs/google.md](docs/google.md)
+- Qué se comprobó y qué falta: [docs/informe.md](docs/informe.md)
 - Decisiones: [docs/decisions/](docs/decisions/)

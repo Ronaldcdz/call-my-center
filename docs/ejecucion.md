@@ -8,7 +8,7 @@ Cómo construir la app completa de una corrida, sin supervisión. Este archivo e
 
 | # | Qué | Si no responde |
 | --- | --- | --- |
-| 1 | Supabase: **elegido el 23-12-2026**. Se entra con **Google**. Falta crear el proyecto y el cliente de Google | Se construye y prueba con Supabase local; sin cuenta, la app funciona completa |
+| 1 | Supabase: **elegido el 23-12-2026**. Se entra con **Google**. El proyecto está creado; falta la llave de Google (`docs/google.md`) | Se construye y prueba con Supabase local; sin cuenta, la app funciona completa |
 | 2 | Repo en GitHub (privado) y permiso para hacer push | Solo commits locales |
 | 3 | Conectar el repo en Vercel, una sola vez | Se entrega compilada, sin publicar |
 | 4 | Nombre de la app y dirección | "Call my center" (23-12-2026) |
@@ -41,17 +41,17 @@ Cada supuesto vive en un solo lugar del código y tiene su prueba, para cambiarl
 
 `bun run check` = lint + tipos + pruebas unitarias + compilación + pruebas de extremo a extremo.
 
-- [ ] **1. Base.** Vue 3, Vite, TypeScript estricto, Nuxt UI, Tailwind, ESLint, Prettier, commitlint, husky, Vitest, Playwright, CI, `CLAUDE.md`, README. *Listo cuando:* `bun run check` pasa con una pantalla vacía.
-- [ ] **2. Cálculos.** Funciones puras, minutos enteros y centavos. Incluye el estimado de AFP, SFS e ISR con las escalas de 2026 y 2027 de `docs/plan.md`. *Listo cuando:* pasan todos los casos de "Casos de pago".
-- [ ] **3. Datos.** Dexie sobre IndexedDB, versiones del esquema, tarifa con fecha de vigencia, descargar e importar en JSON. *Listo cuando:* restaurar una copia en un navegador vacío deja los mismos totales.
-- [ ] **4. Pantallas móviles.** Hoy, Agregar, Quincena y Ajustes según el diseño, ya funcionando: guardar, editar, borrar con deshacer, cambiar de día y de quincena, agregar fechas de cobro. *Listo cuando:* no queda ningún botón sin función.
-- [ ] **5. Primer uso.** Pide tarifa, horario y fechas; estados vacíos y de error; sin datos de ejemplo. *Listo cuando:* se llega de cero al primer día registrado en una prueba automática.
-- [ ] **6. Sin internet.** Service worker con toda la app guardada, instalable, aviso de versión nueva sin perder lo escrito, almacenamiento persistente, y guía para agregarla al inicio del iPhone **antes** de meter datos. *Listo cuando:* una prueba corta la red, recarga, registra un día y lo encuentra después.
-- [ ] **7. Computadora.** Según la página "Computadora" del artifact: dinero siempre a la izquierda, semana completa al centro, y a la derecha el día o el formulario, con vista previa en la semana. La semana se alarga si hay horas fuera del turno. Se usa también con teclado. *Listo cuando:* las pruebas pasan en 390, 768 y 1280 px sin desbordes.
-- [ ] **8. Calidad.** Accesibilidad (axe, teclado, contraste), Chromium y WebKit con medidas de iPhone, capturas de cada pantalla comparadas con el diseño, `/code-review` y corrección de lo encontrado.
-- [ ] **9. Publicar.** Push, CI en verde, Vercel. *Listo cuando:* la prueba sin internet pasa contra la dirección publicada.
-- [ ] **10. Cuentas y sincronización** (Supabase, aprobado). Cuenta opcional; sin ella la app sigue igual. Migraciones en el repo, RLS en todas las tablas, cola de cambios pendientes con reintentos, borrados que también se sincronizan, y cada break, lunch y nota como registro propio. Desarrollar y probar contra Supabase local en Docker. *Listo cuando:* dos navegadores terminan con los mismos datos, también si uno estuvo sin internet y si ambos cambiaron el mismo día; entrar por primera vez sube lo guardado sin duplicar; una cuenta no puede leer ni cambiar datos de otra; y todo lo demás pasa sin iniciar sesión.
-- [ ] **11. Entrega.** Guía corta para la usuaria, informe para el dueño: qué se hizo, decisiones, supuestos por confirmar, pendientes y cómo está armada por dentro.
+- [x] **1. Base.** Vue 3, Vite, TypeScript estricto, Nuxt UI, Tailwind, ESLint, Prettier, commitlint, husky, Vitest, Playwright, CI, `CLAUDE.md`, README. *Listo cuando:* `bun run check` pasa con una pantalla vacía.
+- [x] **2. Cálculos.** Funciones puras, minutos enteros y centavos. Incluye el estimado de AFP, SFS e ISR con las escalas de 2026 y 2027 de `docs/plan.md`. *Listo cuando:* pasan todos los casos de "Casos de pago".
+- [x] **3. Datos.** Dexie sobre IndexedDB, versiones del esquema, tarifa con fecha de vigencia, descargar e importar en JSON. *Listo cuando:* restaurar una copia en un navegador vacío deja los mismos totales.
+- [x] **4. Pantallas móviles.** Hoy, Agregar, Quincena y Ajustes según el diseño, ya funcionando: guardar, editar, borrar con deshacer, cambiar de día y de quincena, agregar fechas de cobro. *Listo cuando:* no queda ningún botón sin función.
+- [x] **5. Primer uso.** Pide tarifa, horario y fechas; estados vacíos y de error; sin datos de ejemplo. *Listo cuando:* se llega de cero al primer día registrado en una prueba automática.
+- [x] **6. Sin internet.** Service worker con toda la app guardada, instalable, aviso de versión nueva sin perder lo escrito, almacenamiento persistente, y guía para agregarla al inicio del iPhone **antes** de meter datos. *Listo cuando:* una prueba corta la red, recarga, registra un día y lo encuentra después.
+- [x] **7. Computadora.** Según la página "Computadora" del artifact: dinero siempre a la izquierda, semana completa al centro, y a la derecha el día o el formulario, con vista previa en la semana. La semana se alarga si hay horas fuera del turno. Se usa también con teclado. *Listo cuando:* las pruebas pasan en 390, 768 y 1280 px sin desbordes.
+- [x] **8. Calidad.** Accesibilidad (axe, teclado, contraste), Chromium y WebKit con medidas de iPhone, capturas de cada pantalla comparadas con el diseño, `/code-review` y corrección de lo encontrado.
+- [x] **9. Publicar.** Push, CI en verde, Vercel. *Listo cuando:* la prueba sin internet pasa contra la dirección publicada.
+- [x] **10. Cuentas y sincronización** (Supabase, aprobado). Cuenta opcional; sin ella la app sigue igual. Migraciones en el repo, RLS en todas las tablas, cola de cambios pendientes con reintentos, borrados que también se sincronizan, y cada break, lunch y nota como registro propio. Desarrollar y probar contra Supabase local en Docker. *Listo cuando:* dos navegadores terminan con los mismos datos, también si uno estuvo sin internet y si ambos cambiaron el mismo día; entrar por primera vez sube lo guardado sin duplicar; una cuenta no puede leer ni cambiar datos de otra; y todo lo demás pasa sin iniciar sesión.
+- [x] **11. Entrega.** Guía corta para la usuaria, informe para el dueño: qué se hizo, decisiones, supuestos por confirmar, pendientes y cómo está armada por dentro.
 
 ## Casos de pago (deben pasar como pruebas)
 
@@ -85,8 +85,8 @@ Además: tomar menos break o dispo no suma, el horario cambia solo el 14-03-2027
 
 ## Pendientes
 
-Estado al 23-12-2026: **corrida en marcha.**
+Estado al 23-12-2026: **terminada y publicada.** La evidencia de cada fase está en `docs/informe.md`.
 
 - Llave de Google: la crea el dueño al final. Los pasos están en `docs/google.md`.
-- Pantallas nuevas (primer uso, cuenta, copias, instalación): se deciden durante la corrida y se agregan al artifact del diseño.
+- Pantallas nuevas (primer uso, cuenta, copias, instalación): están en la pestaña "Pantallas nuevas" del artifact del diseño, por si el dueño quiere cambiarlas.
 - La primera usuaria: confirmar los meses de cada horario y comparar el total con una quincena ya cobrada.
