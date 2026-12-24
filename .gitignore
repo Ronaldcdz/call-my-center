@@ -1,0 +1,4 @@
+notas-de-voz/
+node_modules/
+dist/
+.env
