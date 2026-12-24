@@ -1,4 +1,22 @@
+# Private: real pay data, voice notes and the design made with them
 notas-de-voz/
+privado/
+docs/diseno-movil/
+docs/resumen/
+*.local.test.ts
+
+# Secrets
+.env
+.env.*
+!.env.example
+
 node_modules/
 dist/
-.env
+dist-e2e/
+dev-dist/
+coverage/
+test-results/
+playwright-report/
+supabase/.temp/
+supabase/.branches/
+.vercel
