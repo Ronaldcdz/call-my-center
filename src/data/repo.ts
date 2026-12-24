@@ -28,7 +28,7 @@ export function clean<T extends TableName>(table: T, row: Rows[T]): Rows[T] {
  * The time to stamp a change with. It always goes past the latest change seen, so a device with a
  * slow clock can still change what a faster one wrote.
  */
-async function nextStamp(db: HoursDb): Promise<number> {
+export async function nextStamp(db: HoursDb): Promise<number> {
   const last = (await db.getMeta<number>('lastStamp')) ?? 0
   const stamp = Math.max(Date.now(), last + 1)
   await db.setMeta('lastStamp', stamp)

@@ -1,9 +1,17 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { HoursDb, TABLES } from '@/data/db'
-import { readAll, removePeriod, saveDay, savePeriod, saveSettings, saveTerms } from '@/data/repo'
+import {
+  forgetAll,
+  readAll,
+  removePeriod,
+  saveDay,
+  savePeriod,
+  saveSettings,
+  saveTerms,
+} from '@/data/repo'
 import { removeFromDay, type DayState } from '@/domain/edit'
-import { OtherAccountError, pendingCount, syncOnce } from '@/sync/engine'
+import { OtherAccountError, pendingCount, syncOnce, UnlinkedError } from '@/sync/engine'
 import { supabaseRemote, type Remote } from '@/sync/remote'
 import { anonymous, createUser, userExists, type TestUser } from '../local-supabase'
 import {
@@ -178,6 +186,83 @@ describe('sincronizar', () => {
       expect(all.terms).toEqual([terms])
       expect(all.days).toHaveLength(1)
     }
+  })
+
+  it('al entrar, las tarifas y fechas de la cuenta reemplazan las del equipo aunque empiecen otro día', async () => {
+    const user = await createUser()
+    const [phone, computer] = [newDevice(), newDevice()]
+    await fill(phone)
+    await sync(phone, user)
+    await saveSettings(computer, settings)
+    await saveTerms(computer, { ...terms, from: '2026-12-01', hourly: 1 })
+    await savePeriod(computer, { from: '2026-12-01', to: '2026-12-15', payDate: '2026-12-20' })
+    await sync(computer, user)
+    await sync(phone, user)
+    for (const db of [phone, computer]) {
+      const { terms: rates, periods } = await readAll(db)
+      expect(rates).toEqual([terms])
+      expect(periods.map(({ from }) => from)).toEqual(['2026-12-05'])
+    }
+    expect(await pendingCount(computer)).toBe(0)
+  })
+
+  it('escribir en un día que otro equipo borró antes lo trae de vuelta completo', async () => {
+    const user = await createUser()
+    const [phone, computer] = [newDevice(), newDevice()]
+    await saveDay(phone, date, ordinary)
+    await sync(phone, user)
+    await sync(computer, user)
+    await saveDay(phone, date, { day: null, entries: [] })
+    const wrote = write(context, [draft('meeting', '15:00', '15:30')], ordinary)
+    await saveDay(computer, date, wrote)
+    await sync(phone, user)
+    await sync(computer, user)
+    await sync(phone, user)
+    for (const db of [phone, computer]) {
+      const state = await stateOf(db)
+      expect(state.day).toEqual(wrote.day)
+      expect(state.entries.map(({ kind }) => kind).sort()).toEqual([
+        'break',
+        'break',
+        'lunch',
+        'meeting',
+      ])
+    }
+  })
+
+  it('borrar un día después de que otro equipo escribió en él no deja nada suelto', async () => {
+    const user = await createUser()
+    const [phone, computer] = [newDevice(), newDevice()]
+    await saveDay(phone, date, ordinary)
+    await sync(phone, user)
+    await sync(computer, user)
+    await saveDay(computer, date, write(context, [draft('meeting', '15:00', '15:30')], ordinary))
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await saveDay(phone, date, { day: null, entries: [] })
+    await sync(phone, user)
+    await sync(computer, user)
+    await sync(phone, user)
+    for (const db of [phone, computer])
+      expect(await stateOf(db)).toEqual({ day: null, entries: [] })
+  })
+
+  it('salir mientras se sincroniza no deja datos de la cuenta en el equipo', async () => {
+    const user = await createUser()
+    const [phone, computer] = [newDevice(), newDevice()]
+    await fill(phone)
+    await sync(phone, user)
+    const real = supabaseRemote(user.client)
+    const slow: Remote = {
+      push: real.push,
+      async pull(table, seq) {
+        const changes = await real.pull(table, seq)
+        if (table === 'entries') await forgetAll(computer)
+        return changes
+      },
+    }
+    await expect(syncOnce(computer, slow, user.id)).rejects.toBeInstanceOf(UnlinkedError)
+    for (const table of TABLES) expect(await computer.rows(table).count()).toBe(0)
+    expect(await computer.meta.count()).toBe(0)
   })
 
   it('si se corta a la mitad, lo que falta se manda después', async () => {

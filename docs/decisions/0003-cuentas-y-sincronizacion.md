@@ -10,6 +10,7 @@ La cuenta es opcional y se entra solo con Google, por Supabase. El equipo guarda
 - Si cambian la misma cosa, queda el último cambio (`updated_at`). El sello nunca retrocede, aunque el reloj del equipo esté atrasado.
 - El servidor numera cada cambio aceptado (`seq`). Un equipo pide lo que hay después del último número que vio.
 - Borrar deja la fila marcada, para que los otros equipos se enteren.
+- Si un equipo borra un día y otro escribe en él, queda lo último: lo escrito después de borrar trae el día de vuelta.
 - Al entrar por primera vez, los ajustes, tarifas y fechas de la cuenta mandan; los días y sus anotaciones se mezclan.
 - Las reglas de la base (RLS) solo dejan que cada cuenta vea y cambie lo suyo. Los permisos los prueba `tests/sync`.
 
