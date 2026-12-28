@@ -9,29 +9,29 @@ const { total } = designFortnight({ terms: higher })
 describe('estimado de AFP, seguro e impuestos', () => {
   it('no cobra impuesto por debajo de lo exento', () => {
     const { total: small } = designFortnight()
-    // 70.5 h at RD$240 = 16,920. AFP and SFS leave out the 4 hours paid double.
-    expect(estimateTaxes(small, '2026-12-28', 0)).toMatchObject({ afp: 485_60, sfs: 514_37 })
+    // 70 h 35 min at RD$240 = 16,940. AFP and SFS leave out the 4 hours paid double.
+    expect(estimateTaxes(small, '2026-12-28', 0)).toMatchObject({ afp: 486_18, sfs: 514_98 })
     expect(estimateTaxes(small, '2027-01-11', 0).isr).toBe(0)
   })
 
   it('usa la escala de 2026 para lo que se cobra en 2026', () => {
-    // Earned 31,400. Base 28,200: AFP 809.34 and SFS 857.28.
-    // (31,400 − 1,666.62) × 26 = 773,067.88 → (31,216 + 20 % of 148,738.88) / 26 = 2,344.76
+    // Earned 31,433.33. Base 28,233.33: AFP 810.30 and SFS 858.29.
+    // (31,433.33 − 1,668.59) × 26 = 773,883.24 → (31,216 + 20 % of 149,554.24) / 26 = 2,351.03
     expect(estimateTaxes(total, '2026-12-28', 0)).toEqual({
-      afp: 809_34,
-      sfs: 857_28,
-      isr: 2_344_76,
+      afp: 810_30,
+      sfs: 858_29,
+      isr: 2_351_03,
       other: 0,
-      deposit: 27_388_62,
+      deposit: 27_413_71,
     })
   })
 
   it('usa la escala de 2027 desde el 1 de enero', () => {
-    // (30,750 + 20 % of 88,067.88) / 26 = 1,860.14
+    // (30,750 + 20 % of 88,883.24) / 26 = 1,866.41
     expect(estimateTaxes(total, '2027-01-01', 500_00)).toMatchObject({
-      isr: 1_860_14,
+      isr: 1_866_41,
       other: 500_00,
-      deposit: 27_373_24,
+      deposit: 27_398_33,
     })
   })
 

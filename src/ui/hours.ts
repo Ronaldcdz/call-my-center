@@ -7,14 +7,16 @@ import {
   removePeriod,
   removeTerms,
   replaceAll,
-  saveDay,
+  saveDays,
   savePeriod,
   saveTerms,
+  type DayChange,
 } from '@/data/repo'
 import type { Snapshot } from '@/data/schema'
 import { eachDay, localDate } from '@/domain/dates'
 import { payOf, statusOf } from '@/domain/describe'
 import type { DayState, EditContext } from '@/domain/edit'
+import { holidayOn } from '@/domain/holidays'
 import { addPay, termsOn } from '@/domain/pay'
 import { periodFor } from '@/domain/periods'
 import { isScheduled, usualOf, usualShift } from '@/domain/schedule'
@@ -121,6 +123,8 @@ export function dayOf(date: IsoDate) {
     status: statusOf(state, date, today.value, settings.value),
     pay: payOf(state, termsFor(date)),
     usual: usualShiftOf(state, date),
+    /** The name of the public holiday on that date, if there is one. */
+    holiday: holidayOn(date),
   }
 }
 export type DayView = ReturnType<typeof dayOf>
@@ -165,13 +169,13 @@ export function useHours() {
     periods,
     periodOf: (date: IsoDate) => periodFor(date, periods.value),
 
-    /** Saves a day and gives back how to undo it. */
-    async saveDay(date: IsoDate, state: DayState) {
-      const before = stateOf(date)
-      await saveDay(db, date, state)
+    /** Saves some days together and gives back how to undo all of them. */
+    async saveDays(changes: DayChange[]) {
+      const before = changes.map(({ date }) => ({ date, state: stateOf(date) }))
+      await saveDays(db, changes)
       await refresh()
       return async () => {
-        await saveDay(db, date, before)
+        await saveDays(db, before)
         await refresh()
       }
     },

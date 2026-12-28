@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rdOf } from '@/domain/format'
 import { payForDay, termsOn } from '@/domain/pay'
-import { setHoliday, workOrdinaryDay } from '@/domain/edit'
+import { removeFromDay, setHoliday, workOrdinaryDay } from '@/domain/edit'
 import {
   contextFor,
   designFortnight,
@@ -38,9 +38,9 @@ describe('casos de pago, turno de 9 a 6 a RD$240 la hora', () => {
     {
       name: 'breaks de 15 y 20',
       state: write(context, [draft('break', '16:00', '16:20', secondBreak(date))]),
-      minutes: 475,
+      minutes: 480,
       gross: 1920,
-      net: 1900,
+      net: 1920,
     },
     {
       name: 'breaks de 20 y 10',
@@ -121,11 +121,11 @@ describe('casos de pago, turno de 9 a 6 a RD$240 la hora', () => {
 
   it('la quincena del diseño', () => {
     const { total } = designFortnight()
-    expect(total.paidMinutes).toBe(74 * 60 + 30)
-    expect(total.overMinutes).toBe(30)
+    expect(total.paidMinutes).toBe(74 * 60 + 35)
+    expect(total.overMinutes).toBe(25)
     expect(rdOf(total.gross)).toBe('RD$18,960')
-    expect(rdOf(total.net)).toBe('RD$18,840')
-    expect(total.minutes).toMatchObject({ regular: 62 * 60 + 30, extraDouble: 240, vacation: 480 })
+    expect(rdOf(total.net)).toBe('RD$18,860')
+    expect(total.minutes).toMatchObject({ regular: 62 * 60 + 35, extraDouble: 240, vacation: 480 })
     expect(total).toMatchObject({ vtoMinutes: 60, meetings: 1, meetingMinutes: 30 })
   })
 })
@@ -140,14 +140,15 @@ describe('detalles de las reglas', () => {
     expect(payFor(context, state).paidMinutes).toBe(480)
   })
 
-  it('un lunch corto no compensa un break largo', () => {
+  it('un lunch corto se paga, y un break largo no se descuenta', () => {
     const state = write(context, [
       draft('lunch', '13:30', '14:15', usualLunch(date)),
       draft('break', '16:00', '16:20', secondBreak(date)),
     ])
     const pay = payFor(context, state)
-    expect(pay.paidMinutes).toBe(490)
-    expect(pay.gross - pay.net).toBe(5 * 240_00)
+    expect(pay.paidMinutes).toBe(495)
+    expect(pay.breaks.over).toBe(5)
+    expect(pay.gross - pay.net).toBe(0)
   })
 
   it('la dispo es proporcional a lo trabajado y se redondea al minuto', () => {
@@ -158,13 +159,17 @@ describe('detalles de las reglas', () => {
     )
   })
 
-  it('en un día doble, el tiempo de más se descuenta al doble', () => {
+  it('en un día doble, el tiempo de más se descuenta a la tarifa normal', () => {
     const holiday = workOrdinaryDay(setHoliday(nothing, true, context), context)
     const pay = payFor(
       context,
       write(context, [draft('lunch', '13:30', '14:40', usualLunch(date))], holiday),
     )
-    expect(pay.gross - pay.net).toBe(10 * 480_00)
+    expect(pay.gross).toBe(480 * 480_00)
+    expect(pay.gross - pay.net).toBe(10 * 240_00)
+    const late = payFor(context, write(context, [dispo(25)], holiday))
+    expect(late.gross - late.net).toBe(5 * 240_00)
+    expect(Object.values(late.byBucket).reduce((a, b) => a + b)).toBe(late.net)
   })
 
   it('un VTO sobre una pausa no la cobra dos veces', () => {
@@ -177,9 +182,32 @@ describe('detalles de las reglas', () => {
   it('el lunch dentro de un día extra no se paga', () => {
     const state = write(saturday, [
       draft('extra', '9:00', '18:00', { double: true }),
-      draft('lunch', '13:00', '14:00'),
+      draft('lunch', '13:00', '14:00', usualLunch('2026-12-19')),
     ])
     expect(payFor(saturday, state).minutes.extraDouble).toBe(480)
+  })
+
+  it('más de 4 horas en un día libre llevan un lunch sin pago', () => {
+    const extra = (to: string, more = {}) => draft('extra', '10:00', to, { double: true, ...more })
+    const lunches = (state: ReturnType<typeof write>) =>
+      state.entries.filter(({ kind }) => kind === 'lunch')
+    expect(lunches(write(saturday, [extra('14:00')]))).toEqual([])
+    for (const to of ['14:30', '15:00', '17:00', '18:00']) {
+      const [lunch, ...more] = lunches(write(saturday, [extra(to)]))
+      expect(more).toEqual([])
+      expect(lunch!.end - lunch!.start).toBe(60)
+    }
+    const long = write(saturday, [extra('18:00')])
+    expect(payFor(saturday, long).net).toBe(7 * 60 * 480_00)
+
+    // Changing the hours moves it, and one that was taken out does not come back.
+    const id = long.entries.find(({ kind }) => kind === 'extra')!.id
+    expect(lunches(write(saturday, [extra('14:00', { id })], long))).toEqual([])
+    const without = removeFromDay(long, usualLunch('2026-12-19').id)
+    expect(lunches(write(saturday, [extra('17:00', { id })], without))).toEqual([])
+    // After a shift there is no other lunch.
+    const evening = write(context, [draft('extra', '18:00', '23:00')])
+    expect(lunches(evening)).toHaveLength(1)
   })
 
   it('media jornada de vacaciones deja el día en 8 horas', () => {

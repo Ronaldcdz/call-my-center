@@ -27,22 +27,23 @@ La app convierte las horas en pesos, por quincena, en el celular y en la computa
 | Tema | Regla |
 | --- | --- |
 | Lunch | Tiene minutos sin pago (60). Si se toma menos, ese tiempo se paga; si se toma más, se descuenta |
-| Breaks | Tienen un total al día (30). Se suman: 20 + 10 no descuenta nada; solo se descuenta lo que pase del total |
+| Breaks | Tienen un total al día (30). Se suman: 20 + 10 no descuenta nada; pasarse no se descuenta, pero afecta el attendance |
 | Dispo | 20 min por cada 8 h trabajadas, proporcional; el exceso se descuenta |
-| Extra en día no agendado | Tarifa doble |
+| Extra en día no agendado | Tarifa doble. Si pasa de 4 h, lleva un lunch sin pago |
 | Extra en día agendado | Tarifa normal |
 | Feriado trabajado | Tarifa doble |
 | Feriado sin trabajar | Se paga como un día normal |
+| Fechas de los feriados | Los de República Dominicana, calculados con la Ley 139-97. La app los reconoce; la persona confirma si trabajó. Cada año se comparan con la lista del Ministerio de Trabajo |
 | Meeting | Se paga normal; se cuentan los del mes y cuánto duraron |
-| Vacaciones | Como hora normal |
+| Vacaciones | Como hora normal. Se anotan por horas, un día completo o varios días de una vez (hasta 60) |
 | VTO | Por horas; no se paga |
 | UPVTO | Todo el día; no se paga |
 
-- Exceso = máximo entre 0 y (minutos tomados − minutos permitidos). En breaks y dispo, tomar menos no suma tiempo. En lunch sí.
+- Exceso (lunch y dispo) = máximo entre 0 y (minutos tomados − minutos permitidos). En breaks y dispo, tomar menos no suma tiempo. En lunch sí.
 - El ahorro en una pausa no compensa el exceso en otra.
-- Minutos pagables = salida − entrada − VTO − lunch tomado − exceso de breaks − exceso de dispo.
+- Minutos pagables = salida − entrada − VTO − lunch tomado − exceso de dispo.
 - Ejemplo: 8:00 a 5:00, lunch de 70 min y dispo de 25. 540 − 60 = 480 min = RD$1,920 antes de descontar. Con 10 min de más en lunch y 5 en dispo: 465 min = 7 h 45 min = RD$1,860.
-- El tiempo de más se descuenta a la tarifa de ese día.
+- El tiempo de más se descuenta a la tarifa normal, también en un día doble.
 - Un aumento de tarifa vale desde una fecha: no cambia los días anteriores.
 - Un turno puede cruzar medianoche y pertenece al día en que empieza.
 - Cálculos en minutos enteros y centavos; se redondea al final.

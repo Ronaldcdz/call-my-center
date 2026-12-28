@@ -12,7 +12,9 @@ const SCALE = 1.2
 const props = defineProps<{ view: DayView }>()
 const { openBlock, openEntry } = useDayActions()
 
-const blocks = computed(() => blocksOf(props.view.state, props.view.pay, props.view.usual))
+const blocks = computed(() =>
+  blocksOf(props.view.state, props.view.pay, props.view.usual, props.view.holiday !== null),
+)
 const notes = computed(() => props.view.state.entries.filter(({ note }) => note))
 const range = computed(() =>
   hoursAround([...blocks.value, ...notes.value], props.view.usual ?? { start: 540, end: 1080 }),
@@ -66,7 +68,9 @@ const noteTop = (start: number) => {
           <span class="whitespace-nowrap">{{ timeRange(block) }}</span>
         </span>
         <span v-if="block.overMinutes && !small(block)" class="mt-1.5 font-semibold text-wine">
-          {{ duration(block.overMinutes) }} de más: −{{ rdOf(block.overMinutes * view.pay!.rate) }}
+          {{ duration(block.overMinutes) }} de más{{
+            block.kind === 'break' ? '' : `: −${rdOf(block.overMinutes * view.pay!.overRate)}`
+          }}
         </span>
       </button>
       <button

@@ -19,6 +19,7 @@ const detail = computed(() => {
   const { status, state, pay, usual } = props.view
   if (status === 'written') return paidHours(state, pay!)
   if (status === 'off') return 'Este día no te toca trabajar.'
+  if (status === 'holiday') return props.view.holiday
   return `Turno de ${timeRange(usual!)}`
 })
 </script>

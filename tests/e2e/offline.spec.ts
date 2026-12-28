@@ -7,7 +7,7 @@ test('sin internet se recarga, se anota un día y sigue ahí después', async ({
   await page.goto('/')
   await skipInstall(page)
   await page.getByLabel('Archivo de la copia').setInputFiles(copyFile())
-  await expect(total(page)).toHaveText('RD$18,840')
+  await expect(total(page)).toHaveText('RD$18,860')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   // Everything is kept before the first visit ends, not only what was opened.
   await expect
@@ -24,7 +24,7 @@ test('sin internet se recarga, se anota un día y sigue ahí después', async ({
 
   await context.setOffline(true)
   await page.reload()
-  await expect(total(page)).toHaveText('RD$18,840')
+  await expect(total(page)).toHaveText('RD$18,860')
 
   // Screens that had not been opened yet also work.
   await page.goto('/quincena')
@@ -40,13 +40,15 @@ test('sin internet se recarga, se anota un día y sigue ahí después', async ({
   await openAdd(page)
   await setTimes(page, '11:30', '11:50')
   await save(page)
-  await expect(dayPay(page)).toHaveText('RD$1,900')
+  await expect(dayPay(page)).toHaveText('RD$1,920')
+  await expect(page.getByRole('button', { name: /Break.*11:30 a 11:50/ }).first()).toBeVisible()
 
   await page.reload()
-  await expect(dayPay(page)).toHaveText('RD$1,900')
-  await expect(total(page)).toHaveText('RD$20,740')
+  await expect(dayPay(page)).toHaveText('RD$1,920')
+  await expect(page.getByRole('button', { name: /Break.*11:30 a 11:50/ }).first()).toBeVisible()
+  await expect(total(page)).toHaveText('RD$20,780')
 
   await context.setOffline(false)
   await page.reload()
-  await expect(total(page)).toHaveText('RD$20,740')
+  await expect(total(page)).toHaveText('RD$20,780')
 })

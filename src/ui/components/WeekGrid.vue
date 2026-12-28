@@ -17,7 +17,7 @@ import {
 import { blocksOf, hoursAround, type Block } from '@/domain/timeline'
 import { useDayActions } from '../actions'
 import { KIND_BG } from '../colors'
-import { openDraft } from '../draft'
+import { openDrafts } from '../draft'
 import { contextOf, dayOf, useHours } from '../hours'
 import { useView } from '../view'
 import AppIcon from './AppIcon.vue'
@@ -33,12 +33,12 @@ const from = computed(() => startOfWeek(date.value))
 const days = computed(() =>
   eachDay(from.value, addDays(from.value, 6)).map((day) => {
     const view = dayOf(day)
-    const writing = openDraft.value?.date === day ? openDraft.value.draft : null
+    const writing = openDrafts.value.find((open) => open.date === day)?.draft ?? null
     const context = { ...contextOf(day), newId: () => 'draft' }
     const preview = writing && applyDraft(view.state, writing, context)
     const state = preview?.ok ? preview.state : view.state
     const { terms } = context
-    const blocks = blocksOf(state, payOf(state, terms), view.usual)
+    const blocks = blocksOf(state, payOf(state, terms), view.usual, view.holiday !== null)
     const written = writing?.id ?? 'draft'
     return {
       ...view,

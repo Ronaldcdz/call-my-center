@@ -59,6 +59,7 @@ export function defaultDraft(kind: DraftKind, state: DayState, context: EditCont
     case 'dispo':
       return { ...at(0, length), dispo: base.day?.dispo ?? 0 }
     case 'vacation':
+      return { ...at(0, length), days: { from: date, to: date } }
     case 'upvto':
     case 'shift':
       return at(0, length)

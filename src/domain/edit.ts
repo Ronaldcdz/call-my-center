@@ -1,6 +1,15 @@
 import { timeRange } from './format'
+import { holidayOn } from './holidays'
 import { length, overlap, shiftOf } from './pay'
-import { isScheduled, normalMinutes, toRange, usualPauses, usualShift } from './schedule'
+import {
+  hasLunch,
+  isScheduled,
+  normalMinutes,
+  toRange,
+  usualLunch,
+  usualPauses,
+  usualShift,
+} from './schedule'
 import type { Day, Entry, EntryKind, IsoDate, Range, Settings, Terms } from './types'
 
 /** What the form writes down. `shift`, `dispo` and `upvto` change the day itself. */
@@ -15,6 +24,8 @@ export interface Draft {
   double: boolean
   dispo: number
   note: string
+  /** Only for new vacation: the first and the last day, which can be the same one. */
+  days?: { from: IsoDate; to: IsoDate }
 }
 
 /** Everything written down about one date. `day` is null while nobody has said it was worked. */
@@ -69,10 +80,11 @@ const done = (day: Day | null, entries: Entry[]): EditResult => ({
   state: { day, entries: [...entries].sort((a, b) => a.start - b.start) },
 })
 
+/** A public holiday starts out as one; whoever works it as an ordinary day can unmark it. */
 export const blankDay = (date: IsoDate, settings: Settings): Day => ({
   date,
   scheduled: isScheduled(date, settings),
-  holiday: false,
+  holiday: holidayOn(date) !== null,
   usualStart: usualShift(date, settings).start,
   usualEnd: usualShift(date, settings).end,
   start: null,
@@ -106,8 +118,8 @@ function placeInDay(range: Range, day: Day): Range {
   return shift && range.end <= shift.start && late.start < shift.end ? late : range
 }
 
-/** The free spot of the shift closest to where a pause usually goes. */
-function freeSpot(pause: Entry, busy: Range[], shift: Range | null): Range | undefined {
+/** The free spot of the work closest to where a pause usually goes. */
+function freeSpot(pause: Entry, busy: Range[], work: Range[]): Range | undefined {
   const size = length(pause)
   return [
     { start: pause.start, end: pause.end },
@@ -116,7 +128,7 @@ function freeSpot(pause: Entry, busy: Range[], shift: Range | null): Range | und
       { start: other.start - size, end: other.start },
     ]),
   ]
-    .filter((spot) => shift && spot.start >= shift.start && spot.end <= shift.end)
+    .filter((spot) => fits(spot, work))
     .filter((spot) => busy.every((other) => overlap(spot, other) === 0))
     .sort((a, b) => Math.abs(a.start - pause.start) - Math.abs(b.start - pause.start))[0]
 }
@@ -124,13 +136,12 @@ function freeSpot(pause: Entry, busy: Range[], shift: Range | null): Range | und
 const NO_ROOM = 'No queda espacio para tus otras pausas. Cámbialas primero.'
 
 /** Moves the usual pauses out of the way of something the person did write down. */
-function settle(entries: Entry[], fixed: Entry, day: Day): Entry[] | null {
+function settle(entries: Entry[], fixed: Entry, work: Range[]): Entry[] | null {
   const kept = entries.filter((entry) => !(entry.assumed && overlap(entry, fixed) > 0))
   const pushed = entries.filter((entry) => entry.assumed && overlap(entry, fixed) > 0)
-  const shift = shiftOf(day)
   for (const entry of pushed) {
     const busy = [fixed, ...kept].filter(({ kind }) => isPause(kind))
-    const free = freeSpot(entry, busy, shift)
+    const free = freeSpot(entry, busy, work)
     if (!free) return null
     kept.push({ ...entry, ...free })
   }
@@ -202,7 +213,7 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
     let entries = confirmed
     for (const usual of missing) {
       const busy = entries.filter(({ kind }) => isPause(kind))
-      const free = freeSpot(usual, busy, range)
+      const free = freeSpot(usual, busy, [range])
       if (!free) return fail(NO_ROOM)
       entries = [...entries, { ...usual, ...free }]
     }
@@ -231,7 +242,7 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
       return fail(`Esa hora está fuera de tu turno, de ${timeRange(work[0]!)}.`)
     const clash = crossing(['break', 'lunch', 'meeting'])
     if (clash) return crosses(clash)
-    const settled = settle(others, entry, day)
+    const settled = settle(others, entry, shift ? [shift] : work)
     if (!settled) return fail(NO_ROOM)
     return done(day, [...settled, entry])
   }
@@ -250,14 +261,13 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
       return fail(`Esas horas ya están en tu turno, de ${timeRange(shift)}.`)
     const clash = crossing(['extra', 'vacation'])
     if (clash) return crosses(clash)
-    const stray = others.find(
-      ({ kind, ...range }) => isPause(kind) && !fits(range, [...work, entry]),
-    )
+    const kept = shift ? others : withLunch(base, others, entry, terms)
+    const stray = kept.find(({ kind, ...range }) => isPause(kind) && !fits(range, [...work, entry]))
     if (stray)
       return fail(
         `${capital(spoken[stray.kind])} de ${timeRange(stray)} queda fuera de esa hora extra. Cámbialo primero.`,
       )
-    return done(day, [...others, entry])
+    return done(day, [...kept, entry])
   }
 
   // Vacation: a whole day replaces the shift; a part of it is only counted apart.
@@ -266,6 +276,8 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
   const wholeDay =
     !shift || length(entry) >= normalMinutes(shift, terms) || overlap(entry, shift) === 0
   if (!wholeDay) return done(day, [...others, entry])
+  if (day.holiday)
+    return fail('Ese día es feriado: se te paga sin usar vacaciones. Márcalo en el día.')
   if (
     others.some((other) => !other.assumed && other.kind !== 'note' && other.kind !== 'vacation') ||
     day.dispo
@@ -275,6 +287,16 @@ export function applyDraft(state: DayState, draft: Draft, context: EditContext):
     ...others.filter((other) => !other.assumed),
     entry,
   ])
+}
+
+/** A long day of extra hours has its unpaid lunch, unless someone wrote it down or took it out. */
+function withLunch(base: DayState, others: Entry[], extra: Entry, terms: Terms): Entry[] {
+  const before = base.entries.find(({ id }) => id === extra.id)
+  const assumed = others.find(({ kind, assumed }) => kind === 'lunch' && assumed)
+  if (others.some(({ kind, assumed }) => kind === 'lunch' && !assumed)) return others
+  if (assumed && !(before && overlap(assumed, before) > 0)) return others
+  if (before && hasLunch(before) && !assumed) return others
+  return [...others.filter((entry) => entry !== assumed), ...usualLunch(extra.date, extra, terms)]
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -334,7 +356,7 @@ export function workOrdinaryDay(state: DayState, context: EditContext): DayState
     state.entries.filter(({ kind }) => kind === 'note'),
   )
   return {
-    day: { ...ordinary.day!, holiday: state.day?.holiday ?? false },
+    day: { ...ordinary.day!, holiday: state.day?.holiday ?? ordinary.day!.holiday },
     entries: ordinary.entries,
   }
 }

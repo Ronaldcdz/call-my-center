@@ -1,5 +1,6 @@
 import { useToast } from '@nuxt/ui/composables'
 import { useRouter } from 'vue-router'
+import type { DayChange } from '@/data/repo'
 import type { DayState, DraftKind } from '@/domain/edit'
 import { setHoliday, workOrdinaryDay } from '@/domain/edit'
 import { toField } from '@/domain/format'
@@ -32,17 +33,20 @@ export function useSay() {
 export function useDayActions() {
   const router = useRouter()
   const say = useSay()
-  const { saveDay } = useHours()
+  const { saveDays } = useHours()
 
-  async function change(date: IsoDate, state: DayState, message: string) {
-    say(message, await saveDay(date, state))
+  async function changeDays(changes: DayChange[], message: string) {
+    say(message, await saveDays(changes))
   }
+  const change = (date: IsoDate, state: DayState, message: string) =>
+    changeDays([{ date, state }], message)
 
   const openForm = (date: IsoDate, query: Record<string, string> = {}) =>
     router.push({ name: 'add', query: { dia: date, ...query } })
 
   return {
     change,
+    changeDays,
     openForm,
     openKind: (date: IsoDate, kind: DraftKind) => openForm(date, { tipo: kind }),
     openEntry: (date: IsoDate, id: string) => openForm(date, { id }),

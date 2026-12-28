@@ -60,7 +60,7 @@ test('una versión nueva avisa, y actualizar no pierde lo que se escribía', asy
     await expect(page.getByLabel('Nota', { exact: true })).toHaveValue('A medio escribir')
     await expect(page.getByText('Hay una versión nueva.')).toHaveCount(0)
     await page.goto('/')
-    await expect(total(page)).toHaveText('RD$18,840')
+    await expect(total(page)).toHaveText('RD$18,860')
   } finally {
     await context.close()
     server.close()

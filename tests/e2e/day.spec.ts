@@ -3,23 +3,25 @@ import { dayPay, openAdd, openWithData, pickKind, save, setTimes, total } from '
 
 test('muestra el día y la quincena del diseño', async ({ page }) => {
   await openWithData(page)
-  await expect(total(page)).toHaveText('RD$18,840')
+  await expect(total(page)).toHaveText('RD$18,860')
   await expect(dayPay(page)).toHaveText('RD$1,860')
   await expect(page.getByRole('button', { name: /Lunch.*1:30 a 2:40/ }).first()).toBeVisible()
 })
 
-test('un break largo se descuenta, se deshace, se cambia y se borra', async ({ page }) => {
+test('un break largo no se descuenta y se deshace, y el lunch se corrige', async ({ page }) => {
   await openWithData(page)
   await openAdd(page)
   await setTimes(page, '16:00', '16:20')
-  await expect(page.getByTestId('effect')).toContainText('Se restan RD$20')
+  await expect(page.getByTestId('effect')).toContainText('No cambia tu pago')
+  await expect(page.getByTestId('effect')).toContainText('5 min de más')
   await save(page)
-  await expect(dayPay(page)).toHaveText('RD$1,840')
+  await expect(dayPay(page)).toHaveText('RD$1,860')
   // It took the place of the usual 4:00 break, so there are still two.
   const last = page.getByRole('button', { name: /Break.*4:00 a 4:20/ })
   await expect(last).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(last).toHaveCount(0)
   await expect(dayPay(page)).toHaveText('RD$1,860')
 
   await page
@@ -152,7 +154,7 @@ test('moverse entre días y semanas, y volver a hoy', async ({ page }) => {
     .getByRole('button', { name: /^Mar\s*8 de diciembre/ })
     .first()
     .click()
-  await expect(dayPay(page)).toHaveText('RD$1,900')
+  await expect(dayPay(page)).toHaveText('RD$1,920')
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Jueves 10 de diciembre' })).toBeVisible()
   await page.getByRole('button', { name: 'Volver a hoy' }).click()
@@ -183,7 +185,7 @@ test('un formulario abierto pasada la medianoche guarda en el día en que se abr
   await expect(page.getByText('Jueves 17 de diciembre').first()).toBeVisible()
   await save(page)
   await expect(page.getByRole('heading', { name: 'Jueves 17 de diciembre' })).toBeVisible()
-  await expect(dayPay(page)).toHaveText('RD$1,840')
+  await expect(page.getByRole('button', { name: /Break.*4:00 a 4:20/ }).first()).toBeVisible()
 })
 
 test('corregir el lunch desde Agregar conserva su nota', async ({ page }) => {
@@ -216,4 +218,69 @@ test('un feriado trabajado como hora extra no ofrece reemplazarlo por el turno',
   await save(page)
   await expect(dayPay(page)).toHaveText('RD$1,920')
   await expect(page.getByRole('button', { name: 'Trabajé este feriado' })).toHaveCount(0)
+})
+
+test('vacaciones de varios días se anotan y se deshacen juntas', async ({ page }) => {
+  await openWithData(page, '/?dia=2026-12-21')
+  await openAdd(page)
+  await pickKind(page, 'Vacaciones')
+  // One day keeps the hours, for half a day of vacation.
+  await expect(page.getByLabel('Desde', { exact: true })).toBeVisible()
+  await page.getByLabel('Primer día').fill('2026-12-22')
+  await page.getByLabel('Primer día').blur()
+  await expect(page.getByLabel('Último día')).toHaveValue('2026-12-22')
+  await page.getByLabel('Último día').fill('2026-12-28')
+  await page.getByLabel('Último día').blur()
+  await expect(page.getByLabel('Desde', { exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('effect')).toContainText('Se suman RD$9,600')
+  await expect(page.getByTestId('effect')).toContainText(
+    '4 días, 32 h. 1 feriado se paga como día normal',
+  )
+
+  // Reloading does not lose the dates.
+  await page.reload()
+  await expect(page.getByLabel('Último día')).toHaveValue('2026-12-28')
+  await save(page)
+  await expect(page.getByRole('heading', { name: 'Martes 22 de diciembre' })).toBeVisible()
+  await expect(dayPay(page)).toHaveText('RD$1,920')
+  await expect(total(page)).toHaveText('RD$9,600')
+
+  await page.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(total(page)).toHaveText('RD$0')
+})
+
+test('las vacaciones no dejan poner el último día antes del primero', async ({ page }) => {
+  await openWithData(page, '/agregar?dia=2026-12-21&tipo=vacation')
+  await page.getByLabel('Último día').fill('2026-12-18')
+  await page.getByLabel('Último día').blur()
+  await expect(page.getByTestId('effect')).toContainText('no puede ir antes del primero')
+  await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled()
+  await pickKind(page, 'Break')
+  await expect(page.getByLabel('Primer día')).toHaveCount(0)
+})
+
+test('un feriado del país sale con su nombre y se confirma', async ({ page }) => {
+  await openWithData(page, '/?dia=2026-12-25')
+  await expect(page.getByText('Es feriado: Navidad.')).toBeVisible()
+  // It has not come yet, so it cannot have been worked.
+  await expect(page.getByRole('button', { name: 'Trabajé este feriado' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'No trabajo este feriado' }).click()
+  await expect(dayPay(page)).toHaveText('RD$1,920')
+  await page.getByRole('switch', { name: /Es feriado/ }).click()
+  await expect(page.getByText('Es feriado: Navidad.')).toBeVisible()
+
+  await page.clock.setFixedTime(new Date('2026-12-25T18:30:00-04:00'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Trabajé este feriado' }).click()
+  await expect(dayPay(page)).toHaveText('RD$3,840')
+})
+
+test('un sábado largo trae su lunch sin pago', async ({ page }) => {
+  await openWithData(page, '/?dia=2026-12-19')
+  await openAdd(page)
+  await setTimes(page, '10:00', '18:00')
+  await expect(page.getByTestId('effect')).toContainText('menos 1 h de lunch')
+  await save(page)
+  await expect(dayPay(page)).toHaveText('RD$3,360')
+  await expect(page.getByRole('button', { name: /Lunch.*2:30 a 3:30/ }).first()).toBeVisible()
 })

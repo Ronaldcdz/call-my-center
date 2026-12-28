@@ -73,33 +73,45 @@ export async function readAll(db: HoursDb): Promise<Snapshot> {
 
 const same = (a: object | undefined, b: object) => JSON.stringify(a) === JSON.stringify(b)
 
-/** Replaces what is written about a date, touching only the rows that changed. */
-export function saveDay(db: HoursDb, date: IsoDate, { day, entries }: DayState) {
-  return inOneGo(db, async () => {
-    const stamp = await nextStamp(db)
-    const [oldDay] = (await db.days.where('date').equals(date).toArray()).filter(
-      (row) => !row.deleted,
-    )
-    const oldEntries = (await db.entries.where('date').equals(date).toArray()).filter(
-      (row) => !row.deleted,
-    )
-    if (!day) await remove(db, 'days', [date], stamp)
-    else if (!oldDay || !same(clean('days', oldDay), clean('days', day)))
-      await put(db, 'days', [day], stamp)
+export interface DayChange {
+  date: IsoDate
+  state: DayState
+}
 
-    const changed = entries.filter((entry) => {
-      const old = oldEntries.find(({ id }) => id === entry.id)
-      return !old || !same(clean('entries', old), clean('entries', entry))
-    })
-    await put(db, 'entries', changed, stamp)
-    const gone = oldEntries.filter((old) => !entries.some(({ id }) => id === old.id))
-    await remove(
-      db,
-      'entries',
-      gone.map(({ id }) => id),
-      stamp,
-    )
+/** Replaces what is written about some dates: either all of them are saved, or none. */
+export const saveDays = (db: HoursDb, changes: DayChange[]) =>
+  inOneGo(db, async () => {
+    const stamp = await nextStamp(db)
+    for (const { date, state } of changes) await writeDay(db, date, state, stamp)
   })
+
+export const saveDay = (db: HoursDb, date: IsoDate, state: DayState) =>
+  saveDays(db, [{ date, state }])
+
+/** Touches only the rows that changed. */
+async function writeDay(db: HoursDb, date: IsoDate, { day, entries }: DayState, stamp: number) {
+  const [oldDay] = (await db.days.where('date').equals(date).toArray()).filter(
+    (row) => !row.deleted,
+  )
+  const oldEntries = (await db.entries.where('date').equals(date).toArray()).filter(
+    (row) => !row.deleted,
+  )
+  if (!day) await remove(db, 'days', [date], stamp)
+  else if (!oldDay || !same(clean('days', oldDay), clean('days', day)))
+    await put(db, 'days', [day], stamp)
+
+  const changed = entries.filter((entry) => {
+    const old = oldEntries.find(({ id }) => id === entry.id)
+    return !old || !same(clean('entries', old), clean('entries', entry))
+  })
+  await put(db, 'entries', changed, stamp)
+  const gone = oldEntries.filter((old) => !entries.some(({ id }) => id === old.id))
+  await remove(
+    db,
+    'entries',
+    gone.map(({ id }) => id),
+    stamp,
+  )
 }
 
 export const saveSettings = (db: HoursDb, settings: Settings) =>

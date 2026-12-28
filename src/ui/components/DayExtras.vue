@@ -12,7 +12,30 @@ const { workDay, toggleHoliday, openKind } = useDayActions()
 
 <template>
   <div class="flex flex-col gap-3">
-    <template v-if="view.usual && !view.state.day && view.date <= today">
+    <template v-if="view.holiday && !view.state.day">
+      <p>
+        <strong>Es feriado: {{ view.holiday }}.</strong>
+        {{
+          view.usual
+            ? 'Si no trabajas, se paga como un día normal; si trabajas, doble.'
+            : 'Si trabajas, se paga doble.'
+        }}
+      </p>
+      <template v-if="view.usual">
+        <button type="button" class="pill pill-line w-full" @click="toggleHoliday(view.date, true)">
+          No trabajo este feriado
+        </button>
+        <button
+          v-if="view.date <= today"
+          type="button"
+          class="pill pill-line w-full"
+          @click="workDay(view.date)"
+        >
+          Trabajé este feriado
+        </button>
+      </template>
+    </template>
+    <template v-else-if="view.usual && !view.state.day && view.date <= today">
       <button type="button" class="pill pill-line w-full" @click="workDay(view.date)">
         Anotar mi turno
       </button>
@@ -35,10 +58,15 @@ const { workDay, toggleHoliday, openKind } = useDayActions()
       Trabajé este feriado
     </button>
 
-    <div class="flex items-center justify-between gap-3 border-t border-line pt-2">
+    <div
+      v-if="view.state.day || !view.holiday"
+      class="flex items-center justify-between gap-3 border-t border-line pt-2"
+    >
       <label for="feriado" class="cursor-pointer">
         <span class="block font-semibold">Es feriado</span>
-        <span class="block text-sm text-soft">Si trabajas, se paga doble.</span>
+        <span class="block text-sm text-soft">
+          {{ view.holiday ? `${view.holiday}. ` : '' }}Si trabajas, se paga doble.
+        </span>
       </label>
       <USwitch
         id="feriado"

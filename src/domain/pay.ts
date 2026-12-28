@@ -24,6 +24,7 @@ export interface Pay {
   /** Paid minutes, without the time taken in excess. */
   minutes: Record<Bucket, number>
   paidMinutes: number
+  /** Lunch and dispo in excess. A long break is not taken away from the pay. */
   overMinutes: number
   vtoMinutes: number
   upvtoMinutes: number
@@ -42,8 +43,10 @@ export interface DayPay extends Pay {
   lunch: PauseUse
   breaks: PauseUse
   dispo: PauseUse
-  /** What an hour of that day is worth, in cents: what each minute in excess takes away. */
+  /** What an hour of that day is worth, in cents. */
   rate: number
+  /** What an hour in excess takes away: the normal rate, also on a day paid double. */
+  overRate: number
 }
 
 const emptyBuckets = (): Record<Bucket, number> => ({
@@ -85,28 +88,32 @@ export function payForDay(day: Day, entries: Entry[], terms: Terms): DayPay {
     lunch: PauseUse,
     breaks: PauseUse,
     dispo: PauseUse,
-    overMoney: number,
+    overPaid: number,
     vtoMinutes: number,
-    rate = terms.hourly,
+    main: Bucket = 'regular',
   ): DayPay => {
+    const rate = rateOf(main, terms)
     const byBucket = emptyBuckets()
     for (const bucket of BUCKETS) byBucket[bucket] = minutes[bucket] * rateOf(bucket, terms)
+    // The minutes in excess are already out at the rate of the day: give back what is over the normal.
+    byBucket[main] += overPaid * (rate - terms.hourly)
     const net = sum(Object.values(byBucket))
     return {
       minutes,
       paidMinutes: sum(Object.values(minutes)),
-      overMinutes: lunch.over + breaks.over + dispo.over,
+      overMinutes: lunch.over + dispo.over,
       vtoMinutes,
       upvtoMinutes: day.upvto ? normal : 0,
       meetings: day.upvto ? 0 : meetings.length,
       meetingMinutes: day.upvto ? 0 : sum(meetings.map(length)),
-      gross: net + overMoney,
+      gross: net + overPaid * terms.hourly,
       net,
       byBucket,
       lunch,
       breaks,
       dispo,
       rate,
+      overRate: terms.hourly,
     }
   }
 
@@ -173,11 +180,10 @@ export function payForDay(day: Day, entries: Entry[], terms: Terms): DayPay {
     minutes.regular + minutes.holidayWorked + minutes.extra + minutes.extraDouble + lunch.over
   const dispo = pause(day.dispo ?? 0, Math.round((worked * terms.dispo) / 480))
 
-  // Lunch is already out of the minutes, so only the other two are left to take away.
-  const takenAway = Math.min(minutes[main], breaks.over + dispo.over)
+  // Lunch is already out of the minutes, so only the dispo is left to take away.
+  const takenAway = Math.min(minutes[main], dispo.over)
   minutes[main] -= takenAway
-  const rate = rateOf(main, terms)
-  return result(lunch, breaks, dispo, (takenAway + lunch.over) * rate, vtoMinutes, rate)
+  return result(lunch, breaks, dispo, takenAway + lunch.over, vtoMinutes, main)
 }
 
 export function addPay(days: Pay[]): Pay {

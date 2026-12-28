@@ -119,8 +119,10 @@ describe('quitar', () => {
   it('quitar la única hora extra deja el sábado libre, sin pausas sueltas', () => {
     const state = write(saturday, [
       draft('extra', '9:00', '18:00', { double: true }),
-      draft('lunch', '13:00', '14:00'),
+      draft('break', '13:30', '13:45'),
     ])
+    // The break takes the usual time of the lunch, which moves.
+    expect(state.entries.find(({ kind }) => kind === 'lunch')).toMatchObject({ start: 825 })
     const extra = state.entries.find(({ kind }) => kind === 'extra')!
     expect(removeFromDay(state, extra.id)).toEqual(nothing)
   })
@@ -151,7 +153,7 @@ describe('textos', () => {
     expect(days.map(({ state, pay }) => dayStory(state, pay))).toEqual([
       'Extra al doble',
       'Día normal',
-      'De más en breaks',
+      'Break de más, sin descuento',
       'VTO de 1 h',
       'Día normal',
       'Vacaciones',
@@ -167,7 +169,7 @@ describe('textos', () => {
     ).toEqual([
       'Extra al doble, 4 h',
       '8 h',
-      '7 h 55 min | 5 min de más en break',
+      '8 h, con 5 min de más de break',
       '7 h, con 1 h de VTO',
       '8 h',
       'Vacaciones, 8 h',
@@ -195,10 +197,16 @@ describe('textos', () => {
     return `${title}. ${why}`
   }
 
+  it('dice el lunch que se resta de un sábado largo', () => {
+    expect(effect(nothing, draft('extra', '10:00', '18:00', { double: true }), saturday)).toBe(
+      'Se suman RD$3,360. 8 h a RD$480 la hora, menos 1 h de lunch.',
+    )
+  })
+
   it.each([
     [
       draft('break', '16:00', '16:20', secondBreak(date)),
-      'Se restan RD$20. 5 min de más. Te tocan 30 min de break en el día.',
+      'No cambia tu pago. 5 min de más. Te tocan 30 min de break en el día. No se descuenta, pero puede afectar tu attendance.',
     ],
     [
       draft('break', '16:00', '16:15', secondBreak(date)),

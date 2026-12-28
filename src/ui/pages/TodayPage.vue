@@ -179,7 +179,7 @@ const hasTimeline = computed(
         </span>
         <span v-if="view.pay.dispo.over" class="block text-sm font-semibold text-wine">
           {{ duration(view.pay.dispo.over) }} de más: −{{
-            rdOf(view.pay.dispo.over * view.pay.rate)
+            rdOf(view.pay.dispo.over * view.pay.overRate)
           }}
         </span>
         <span v-else-if="view.state.day!.dispo === null" class="block text-sm text-soft">

@@ -91,7 +91,7 @@ test('entrar con Google en un equipo vacío trae todo lo de la cuenta', async ({
   await openApp(page)
   await skipInstall(page)
   await page.getByRole('button', { name: 'Entrar con Google' }).click()
-  await expect(total(page)).toHaveText('RD$18,840')
+  await expect(total(page)).toHaveText('RD$18,860')
   expect(asked?.searchParams.get('provider')).toBe('google')
   await page.goto('/ajustes')
   await expect(page.getByText(user.email)).toBeVisible()
@@ -116,7 +116,7 @@ test('dos equipos terminan iguales, aunque uno estuvo sin internet el mismo día
   await syncNow(phone)
   const computer = await device(browser, user)
   await computer.goto('/')
-  await expect(total(computer)).toHaveText('RD$18,840')
+  await expect(total(computer)).toHaveText('RD$18,860')
 
   await computer.context().setOffline(true)
   await openAdd(computer)
@@ -127,7 +127,7 @@ test('dos equipos terminan iguales, aunque uno estuvo sin internet el mismo día
   await openAdd(phone)
   await setTimes(phone, '16:00', '16:20')
   await save(phone)
-  await expect(dayPay(phone)).toHaveText('RD$1,840')
+  await expect(dayPay(phone)).toHaveText('RD$1,860')
   await syncNow(phone)
 
   await computer.context().setOffline(false)
@@ -135,7 +135,7 @@ test('dos equipos terminan iguales, aunque uno estuvo sin internet el mismo día
   await syncNow(phone)
   for (const page of [phone, computer]) {
     await page.goto('/')
-    await expect(dayPay(page)).toHaveText('RD$1,840')
+    await expect(dayPay(page)).toHaveText('RD$1,860')
     await expect(page.getByRole('button', { name: /Meeting.*5:00 a 5:30/ }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: /Break.*4:00 a 4:20/ }).first()).toBeVisible()
   }
@@ -149,7 +149,7 @@ test('dos equipos terminan iguales, aunque uno estuvo sin internet el mismo día
   await syncNow(computer)
   await syncNow(phone)
   await phone.goto('/')
-  await expect(dayPay(phone)).toHaveText('RD$1,840')
+  await expect(dayPay(phone)).toHaveText('RD$1,860')
   await expect(phone.getByRole('button', { name: /Meeting.*5:00 a 5:30/ })).toHaveCount(0)
   await phone.context().close()
   await computer.context().close()
@@ -191,6 +191,6 @@ test('borrar la cuenta la quita del servidor y deja los datos aquí', async ({ b
   await expect(page.getByRole('button', { name: 'Entrar con Google' })).toBeVisible()
   expect(await userExists(user.id)).toBe(false)
   await page.goto('/')
-  await expect(total(page)).toHaveText('RD$18,840')
+  await expect(total(page)).toHaveText('RD$18,860')
   await page.context().close()
 })

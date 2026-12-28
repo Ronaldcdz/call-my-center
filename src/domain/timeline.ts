@@ -20,13 +20,19 @@ const ORDER: EntryKind[] = ['vto', 'break', 'lunch', 'meeting', 'vacation', 'ext
 
 /**
  * The day cut into blocks that never overlap, with calls filling whatever is left of the shift.
- * `usual` is the shift of a day nobody has written down yet, or null when it is a day off.
+ * `usual` is the shift of a day nobody has written down yet, or null when it is a day off;
+ * `holiday`, whether that day is a public holiday.
  */
-export function blocksOf(state: DayState, pay: DayPay | null, usual: Range | null): Block[] {
+export function blocksOf(
+  state: DayState,
+  pay: DayPay | null,
+  usual: Range | null,
+  holiday = false,
+): Block[] {
   const { day, entries } = state
   const whole = (kind: BlockKind, name: string): Block[] =>
     usual ? [{ ...usual, key: kind, kind, name, overMinutes: 0 }] : []
-  if (!day) return whole('plan', 'Turno')
+  if (!day) return holiday ? whole('holiday', 'Feriado') : whole('plan', 'Turno')
   if (day.upvto) return whole('upvto', 'UPVTO')
 
   const shift = shiftOf(day)

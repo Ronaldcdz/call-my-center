@@ -105,7 +105,8 @@ test(
     await page.getByLabel('Desde', { exact: true }).fill('16:00')
     await page.getByLabel('Hasta', { exact: true }).fill('16:20')
     await page.keyboard.press('Enter')
-    await expect(dayPay(page)).toHaveText('RD$1,860')
+    await expect(page.getByRole('button', { name: /Break.*4:00 a 4:20/ }).first()).toBeVisible()
+    await expect(dayPay(page)).toHaveText('RD$1,880')
   },
 )
 

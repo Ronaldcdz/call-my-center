@@ -4,10 +4,10 @@ import { copyFile, dayPay, designData, openWithData, total } from './helpers'
 
 test('la quincena, con su desglose y los descuentos de ley', async ({ page }) => {
   await openWithData(page, '/quincena')
-  await expect(total(page)).toHaveText('RD$18,840')
+  await expect(total(page)).toHaveText('RD$18,860')
   for (const text of [
-    '62 h 30 min',
-    '15,000',
+    '62 h 35 min',
+    '15,020',
     'Meetings de diciembre',
     '1, de 30 min',
     'Último: martes 15',
@@ -15,14 +15,14 @@ test('la quincena, con su desglose y los descuentos de ley', async ({ page }) =>
     await expect(page.getByText(text, { exact: true }).first()).toBeVisible()
 
   await page.getByRole('switch', { name: /AFP/ }).click()
-  await expect(page.getByTestId('deposit')).toHaveText('RD$17,565')
+  await expect(page.getByTestId('deposit')).toHaveText('RD$17,581')
   await page.reload()
   await expect(page.getByTestId('deposit')).toBeVisible()
   await page.getByRole('switch', { name: /AFP/ }).click()
   await expect(page.getByTestId('deposit')).toHaveCount(0)
 
   await page.getByRole('link', { name: /Mar 8/ }).click()
-  await expect(dayPay(page)).toHaveText('RD$1,900')
+  await expect(dayPay(page)).toHaveText('RD$1,920')
 })
 
 test('cambiar de quincena', async ({ page }) => {
@@ -93,7 +93,7 @@ test('otros descuentos, horario y días agendados', async ({ page }) => {
   await page.getByRole('button', { name: 'Sáb', exact: true }).click()
   await page.goto('/quincena')
   await page.getByRole('switch', { name: /AFP/ }).click()
-  await expect(page.getByTestId('deposit')).toHaveText('RD$17,065')
+  await expect(page.getByTestId('deposit')).toHaveText('RD$17,081')
   await page.goto('/?dia=2026-12-19')
   await expect(page.getByText(/10:00 a 6:00/).first()).toBeVisible()
   // The days already written down keep their hours.
@@ -168,7 +168,7 @@ test('descargar una copia, borrar todo y restaurarla', async ({ page }) => {
   await page
     .getByLabel('Archivo de la copia')
     .setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer })
-  await expect(total(page)).toHaveText('RD$18,840')
+  await expect(total(page)).toHaveText('RD$18,860')
 })
 
 test('importar pregunta antes de reemplazar y rechaza archivos dañados', async ({ page }) => {
@@ -195,5 +195,5 @@ test('importar pregunta antes de reemplazar y rechaza archivos dañados', async 
   await expect(page.getByText('Copia restaurada', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Deshacer' }).click()
   await page.getByRole('link', { name: 'Hoy' }).click()
-  await expect(total(page)).toHaveText('RD$18,840')
+  await expect(total(page)).toHaveText('RD$18,860')
 })

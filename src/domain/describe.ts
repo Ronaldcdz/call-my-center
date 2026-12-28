@@ -7,13 +7,15 @@ import {
   type EditContext,
 } from './edit'
 import { clock, duration, joinWords, rd, rdOf, timeRange } from './format'
-import { length, payForDay, type DayPay } from './pay'
+import { holidayOn } from './holidays'
+import { length, overlap, payForDay, type DayPay } from './pay'
 import { isScheduled } from './schedule'
 import type { Entry, IsoDate, Settings, Terms } from './types'
 
-export type DayStatus = 'written' | 'ahead' | 'missing' | 'off'
+export type DayStatus = 'written' | 'holiday' | 'ahead' | 'missing' | 'off'
 
 export const STATUS_NAMES: Record<Exclude<DayStatus, 'written'>, string> = {
+  holiday: 'Feriado',
   ahead: 'Por trabajar',
   missing: 'Sin anotar',
   off: 'Libre',
@@ -27,18 +29,17 @@ export function statusOf(
 ): DayStatus {
   if (state.day) return 'written'
   if (!isScheduled(date, settings)) return 'off'
+  if (holidayOn(date)) return 'holiday'
   return date >= today ? 'ahead' : 'missing'
 }
 
 export const payOf = (state: DayState, terms: Terms) =>
   state.day ? payForDay(state.day, state.entries, terms) : null
 
-const overIn = (pay: DayPay, breakWord: string) =>
-  joinWords([
-    ...(pay.lunch.over ? ['lunch'] : []),
-    ...(pay.breaks.over ? [breakWord] : []),
-    ...(pay.dispo.over ? ['dispo'] : []),
-  ])
+const overIn = (pay: DayPay) =>
+  joinWords([...(pay.lunch.over ? ['lunch'] : []), ...(pay.dispo.over ? ['dispo'] : [])])
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -58,7 +59,8 @@ export function dayStory(state: DayState, pay: DayPay): string {
     ...(minutes.vacation ? ['vacaciones'] : []),
     ...(pay.vtoMinutes ? [`VTO de ${duration(pay.vtoMinutes)}`] : []),
     ...(pay.meetings ? [`meeting de ${duration(pay.meetingMinutes)}`] : []),
-    ...(pay.overMinutes ? [`de más en ${overIn(pay, 'breaks')}`] : []),
+    ...(pay.overMinutes ? [`de más en ${overIn(pay)}`] : []),
+    ...(pay.breaks.over ? ['break de más, sin descuento'] : []),
   ]
   return parts.length ? capital(parts.join(', ')) : 'Día normal'
 }
@@ -67,9 +69,7 @@ export function dayStory(state: DayState, pay: DayPay): string {
 export function dayLine(state: DayState, pay: DayPay): { text: string; over: string } {
   const hours = duration(pay.paidMinutes)
   const { minutes } = pay
-  const over = pay.overMinutes
-    ? `${duration(pay.overMinutes)} de más en ${overIn(pay, 'break')}`
-    : ''
+  const over = pay.overMinutes ? `${duration(pay.overMinutes)} de más en ${overIn(pay)}` : ''
   if (state.day?.upvto) return { text: 'UPVTO, sin pago', over }
   if (isHolidayOnDayOff(state, pay)) return { text: 'Feriado en día libre', over }
   const only = [
@@ -86,6 +86,7 @@ export function dayLine(state: DayState, pay: DayPay): { text: string; over: str
       ? [`${duration(minutes.extra + minutes.extraDouble)} extra`]
       : []),
     ...(pay.meetings ? ['meeting'] : []),
+    ...(pay.breaks.over ? [`${duration(pay.breaks.over)} de más de break`] : []),
   ]
   const text = only ? `${only}, ${hours}` : hours
   return { text: beside.length ? `${text}, con ${joinWords(beside)}` : text, over }
@@ -117,7 +118,9 @@ export function dayRows(state: DayState, pay: DayPay): DayRow[] {
   if (!day || day.upvto) return []
   const of = (kind: Entry['kind']) => entries.filter((entry) => entry.kind === kind)
   const minutesOver = (over: number) =>
-    over ? { effect: `−${rdOf(over * pay.rate)}`, bad: true } : { effect: NOTHING_OVER, bad: false }
+    over
+      ? { effect: `−${rdOf(over * pay.overRate)}`, bad: true }
+      : { effect: NOTHING_OVER, bad: false }
   const rows: DayRow[] = []
 
   for (const vto of of('vto'))
@@ -160,7 +163,8 @@ export function dayRows(state: DayState, pay: DayPay): DayRow[] {
     rows.push({
       name: 'Breaks',
       detail: `${pay.breaks.used} de ${pay.breaks.allowed} min`,
-      ...minutesOver(pay.breaks.over),
+      effect: pay.breaks.over ? `${duration(pay.breaks.over)} de más, sin descuento` : NOTHING_OVER,
+      bad: false,
       open: lastBreak,
     })
   if (day.start !== null || of('extra').length)
@@ -184,7 +188,7 @@ export interface Effect {
 
 /** What saving the form would do to the pay, said before saving it. */
 export function describeEffect(state: DayState, draft: Draft, context: EditContext): Effect {
-  const result = applyDraft(state, draft, context)
+  const result = applyDraft(state, draft, { ...context, newId: () => 'new' })
   const say = (title: string, why: string): Effect => ({ title, why, problem: false })
   if (!result.ok) return { title: 'No se puede guardar así', why: result.problem, problem: true }
   if (draft.kind === 'note') return say('No cambia tu pago', 'La verás en esa hora del día.')
@@ -214,14 +218,19 @@ export function describeEffect(state: DayState, draft: Draft, context: EditConte
   const pauseEffect = (use: DayPay['lunch'], what: string) =>
     use.over
       ? say(
-          `Se restan ${rdOf(use.over * after.rate)}`,
+          `Se restan ${rdOf(use.over * after.overRate)}`,
           `${duration(use.over)} de más. Te tocan ${use.allowed} min de ${what}.`,
         )
       : say('No se resta nada', `Usaste ${use.used} de ${use.allowed} min de ${what}.`)
 
   switch (draft.kind) {
     case 'break':
-      return pauseEffect(after.breaks, 'break en el día')
+      return after.breaks.over
+        ? say(
+            'No cambia tu pago',
+            `${duration(after.breaks.over)} de más. Te tocan ${after.breaks.allowed} min de break en el día. No se descuenta, pero puede afectar tu attendance.`,
+          )
+        : pauseEffect(after.breaks, 'break en el día')
     case 'lunch': {
       const saved = after.lunch.allowed - after.lunch.used
       return saved > 0
@@ -242,11 +251,20 @@ export function describeEffect(state: DayState, draft: Draft, context: EditConte
         change(-before.net),
         `Las ${duration(after.upvtoMinutes)} del día quedan sin pago.`,
       )
-    case 'extra':
+    case 'extra': {
+      const extra = result.state.entries.find(({ id }) => id === (draft.id ?? 'new'))
+      const lunch = extra
+        ? sum(
+            result.state.entries
+              .filter(({ kind }) => kind === 'lunch')
+              .map((entry) => overlap(entry, extra)),
+          )
+        : 0
       return say(
         change(difference),
-        `${size} a ${rd(draft.double || result.state.day?.holiday ? terms.double : terms.hourly)} la hora.${allowedDispo}`,
+        `${size} a ${rd(draft.double || result.state.day?.holiday ? terms.double : terms.hourly)} la hora${lunch ? `, menos ${duration(lunch)} de lunch` : ''}.${allowedDispo}`,
       )
+    }
     case 'vacation': {
       const worked = after.minutes.regular + after.minutes.holidayWorked
       const hours = duration(after.minutes.vacation)

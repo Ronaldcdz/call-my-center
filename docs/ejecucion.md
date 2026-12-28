@@ -61,7 +61,7 @@ Turno de 9:00 a 6:00, con una tarifa inventada de RD$240 la hora y RD$480 en dí
 | --- | --- | --- | --- |
 | Día normal: lunch 60, breaks 15 y 15, dispo 20 | 8 h | 1,920 | 1,920 |
 | Lunch 70 y dispo 25 | 7 h 45 min | 1,920 | 1,860 |
-| Breaks de 15 y 20 | 7 h 55 min | 1,920 | 1,900 |
+| Breaks de 15 y 20 | 8 h | 1,920 | 1,920 |
 | Breaks de 20 y 10 | 8 h | 1,920 | 1,920 |
 | Lunch de 45 | 8 h 15 min | 1,980 | 1,980 |
 | Feriado sin trabajar | 8 h | 1,920 | 1,920 |
@@ -72,7 +72,7 @@ Turno de 9:00 a 6:00, con una tarifa inventada de RD$240 la hora y RD$480 en dí
 | Día normal más 2 h extra entre semana | 10 h | 2,400 | 2,400 |
 | 8 h trabajadas en feriado | 8 h | 3,840 | 3,840 |
 | Meeting de 30 min | sin cambio | sin cambio | sin cambio |
-| Quincena del diseño (5 al 18 de diciembre) | 74 h 30 min | 18,960 | 18,840 |
+| Quincena del diseño (5 al 18 de diciembre) | 74 h 35 min | 18,960 | 18,860 |
 
 El estimado de AFP, SFS e impuesto se prueba con las dos escalas (2026 y 2027). El ejemplo aprobado, que usa la tarifa real, se comprueba al centavo solo en la máquina local.
 

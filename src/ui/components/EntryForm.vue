@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isIsoDate } from '@/domain/dates'
 import { defaultDraft, draftOf } from '@/domain/defaults'
 import { describeEffect } from '@/domain/describe'
 import {
@@ -12,10 +13,12 @@ import {
   type Draft,
   type DraftKind,
 } from '@/domain/edit'
-import { fromField, fullDate, rd, timeRange, toField } from '@/domain/format'
+import { dateRange, fromField, fullDate, rd, timeRange, toField } from '@/domain/format'
+import { planVacation } from '@/domain/vacation'
+import type { IsoDate } from '@/domain/types'
 import { useDayActions } from '../actions'
 import { KIND_BG } from '../colors'
-import { forgetDraft, keepDraft, keptDraft, openDraft } from '../draft'
+import { forgetDraft, keepDraft, keptDraft, openDrafts } from '../draft'
 import { contextOf, dayOf } from '../hours'
 import { useView } from '../view'
 import AppIcon from './AppIcon.vue'
@@ -37,10 +40,12 @@ defineProps<{ wide?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const { date, queryFor } = useView()
-const { change } = useDayActions()
+const { change, changeDays } = useDayActions()
 
-const view = computed(() => dayOf(date.value))
-const context = computed(() => contextOf(date.value))
+/** The day being written: the one on screen, unless the vacation starts on another. */
+const target = computed(() => draft.value.days?.from ?? date.value)
+const view = computed(() => dayOf(target.value))
+const context = computed(() => contextOf(target.value))
 const base = computed(() => startingPoint(view.value.state, context.value))
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -49,12 +54,13 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
 function opening(): Draft {
   const kept = keptDraft(route.fullPath)
   if (kept) return kept
-  const { state } = view.value
-  const existing = route.query.id && draftOf(text(route.query.id), state, context.value)
+  const { state, usual } = dayOf(date.value)
+  const context = contextOf(date.value)
+  const existing = route.query.id && draftOf(text(route.query.id), state, context)
   if (existing) return existing
   const asked = text(route.query.tipo) as DraftKind
-  const kind = [...KINDS, 'shift'].includes(asked) ? asked : view.value.usual ? 'break' : 'extra'
-  const draft = defaultDraft(kind, state, context.value)
+  const kind = [...KINDS, 'shift'].includes(asked) ? asked : usual ? 'break' : 'extra'
+  const draft = defaultDraft(kind, state, context)
   return {
     ...draft,
     start: fromField(text(route.query.desde)) ?? draft.start,
@@ -62,7 +68,7 @@ function opening(): Draft {
   }
 }
 
-const draft = ref(opening())
+const draft = ref<Draft>(opening())
 const dispoText = ref(draft.value.kind === 'dispo' ? String(draft.value.dispo) : '')
 watch(
   () => route.fullPath,
@@ -90,7 +96,7 @@ const replaced = computed(() =>
 )
 
 function pick(kind: DraftKind) {
-  const next = defaultDraft(kind, view.value.state, context.value)
+  const next = defaultDraft(kind, dayOf(date.value).state, contextOf(date.value))
   // What was typed comes along, but it does not erase the note of something already saved.
   draft.value = { ...next, note: next.note || draft.value.note }
   dispoText.value = String(draft.value.dispo)
@@ -111,14 +117,41 @@ function setTime(field: 'start' | 'end', event: Event) {
   draft.value = next
 }
 
+function setDay(field: 'from' | 'to', event: Event) {
+  const day = (event.target as HTMLInputElement).value
+  const { days, note } = draft.value
+  if (!days || !isIsoDate(day)) return
+  if (field === 'to') {
+    draft.value = { ...draft.value, days: { ...days, to: day } }
+    return
+  }
+  // The usual hours depend on the time of the year.
+  const next = defaultDraft('vacation', dayOf(day).state, contextOf(day))
+  draft.value = { ...next, note, days: { from: day, to: days.to < day ? day : days.to } }
+}
+
 function setDispo(event: Event) {
   dispoText.value = (event.target as HTMLInputElement).value
   const minutes = dispoText.value === '' ? Number.NaN : Number(dispoText.value)
   draft.value = { ...draft.value, dispo: minutes }
 }
 
-const hasTime = computed(() => !['dispo', 'upvto'].includes(draft.value.kind))
-const effect = computed(() => describeEffect(view.value.state, draft.value, context.value))
+/** Vacation on more than one day, which always takes whole days. */
+const vacation = computed(() => {
+  const { days, note } = draft.value
+  if (!days || days.from === days.to) return null
+  return planVacation(days, note, (day) => ({ state: dayOf(day).state, context: contextOf(day) }))
+})
+
+const hasTime = computed(() => !vacation.value && !['dispo', 'upvto'].includes(draft.value.kind))
+const effect = computed(
+  () => vacation.value?.effect ?? describeEffect(view.value.state, draft.value, context.value),
+)
+/** The day or days being written, as the form says them. */
+const when = computed(() => {
+  const { days } = draft.value
+  return days && days.from < days.to ? `Del ${dateRange(days)}` : fullDate(target.value)
+})
 const title = computed(() =>
   editing.value
     ? saved.value
@@ -128,37 +161,47 @@ const title = computed(() =>
 )
 const rates = computed(() => {
   const double = { double: true, name: 'No agendado o feriado', rate: context.value.terms.double }
-  if (view.value.state.day?.holiday) return [double]
+  if (base.value.day?.holiday) return [double]
   return [{ double: false, name: 'Día de semana', rate: context.value.terms.hourly }, double]
 })
 
 watch(
   [draft, date],
   () => {
-    openDraft.value = { date: date.value, draft: draft.value }
+    openDrafts.value = vacation.value?.days ?? [{ date: target.value, draft: draft.value }]
     keepDraft(route.fullPath, draft.value)
   },
   { immediate: true, deep: true },
 )
 onUnmounted(() => {
-  openDraft.value = null
+  openDrafts.value = []
   // Leaving in any way discards it. Turning the phone also remounts the form, and that is not leaving.
   if (route.name !== 'add') forgetDraft()
 })
 
-function close() {
+function leaveTo(day: IsoDate) {
   forgetDraft()
-  return router.push({ name: 'today', query: queryFor(date.value) })
+  return router.push({ name: 'today', query: queryFor(day) })
 }
+const close = () => leaveTo(date.value)
 
 const saving = ref(false)
 async function save() {
+  if (effect.value.problem || saving.value) return
+  const day = target.value
   const result = applyDraft(view.value.state, draft.value, context.value)
-  if (!result.ok || saving.value) return
   saving.value = true
   try {
-    await change(date.value, result.state, `${KIND_NAMES[draft.value.kind]}: guardado`)
-    await close()
+    if (vacation.value) {
+      const { days, holidays } = vacation.value
+      await changeDays(
+        [...days, ...holidays].map(({ date, state }) => ({ date, state })),
+        `Vacaciones: ${days.length} ${days.length === 1 ? 'día guardado' : 'días guardados'}`,
+      )
+    } else if (result.ok) {
+      await change(day, result.state, `${KIND_NAMES[draft.value.kind]}: guardado`)
+    }
+    await leaveTo(day)
   } finally {
     saving.value = false
   }
@@ -196,7 +239,7 @@ async function remove() {
           <AppIcon name="close" :size="22" :weight="2.4" />
         </button>
       </div>
-      <p class="text-soft">{{ fullDate(date) }}</p>
+      <p class="text-soft">{{ when }}</p>
     </div>
 
     <div
@@ -215,6 +258,31 @@ async function remove() {
         >
           {{ KIND_NAMES[kind] }}
         </button>
+      </div>
+
+      <div v-if="draft.days" class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="primer-dia" class="mb-1.5 block text-sm font-semibold">Primer día</label>
+          <input
+            id="primer-dia"
+            type="date"
+            required
+            class="field"
+            :value="draft.days.from"
+            @change="setDay('from', $event)"
+          />
+        </div>
+        <div>
+          <label for="ultimo-dia" class="mb-1.5 block text-sm font-semibold">Último día</label>
+          <input
+            id="ultimo-dia"
+            type="date"
+            required
+            class="field"
+            :value="draft.days.to"
+            @change="setDay('to', $event)"
+          />
+        </div>
       </div>
 
       <div v-if="hasTime" class="grid grid-cols-2 gap-3">
@@ -300,7 +368,7 @@ async function remove() {
           v-model="draft.note"
           maxlength="1000"
           :required="draft.kind === 'note'"
-          :placeholder="wide ? '¿Qué pasó?' : '¿Qué pasó en esta hora?'"
+          :placeholder="wide || draft.days ? '¿Qué pasó?' : '¿Qué pasó en esta hora?'"
           class="field h-19! resize-none py-2.5!"
         />
       </div>

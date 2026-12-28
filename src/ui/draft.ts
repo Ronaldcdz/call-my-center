@@ -3,7 +3,7 @@ import type { Draft } from '@/domain/edit'
 import type { IsoDate } from '@/domain/types'
 
 /** What is being written in the form right now, so the week can show it before it is saved. */
-export const openDraft = ref<{ date: IsoDate; draft: Draft } | null>(null)
+export const openDrafts = ref<{ date: IsoDate; draft: Draft }[]>([])
 
 const KEY = 'draft'
 

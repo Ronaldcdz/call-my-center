@@ -39,14 +39,24 @@ export const usualShift = (date: IsoDate, settings: Settings): Range =>
     ? toRange(settings.summerStart, settings.summerEnd)
     : toRange(settings.winterStart, settings.winterEnd)
 
-/** Shifts this short have no lunch (assumption, docs/decisions/0002-reglas-asumidas.md). */
-const LONGEST_SHIFT_WITHOUT_LUNCH = 5 * 60
+/** Up to this long there is only a break (docs/decisions/0002-reglas-asumidas.md). */
+const LONGEST_SHIFT_WITHOUT_LUNCH = 4 * 60
 
-const hasLunch = (shift: Range) => shift.end - shift.start > LONGEST_SHIFT_WITHOUT_LUNCH
+export const hasLunch = (shift: Range) => shift.end - shift.start > LONGEST_SHIFT_WITHOUT_LUNCH
 
 /** Paid minutes of a day with nothing out of the ordinary. */
 export const normalMinutes = (shift: Range, terms: Terms) =>
   Math.max(0, shift.end - shift.start - (hasLunch(shift) ? terms.lunch : 0))
+
+/** Lunch goes 4 h 30 min in, or around the middle when there is no room for it that late. */
+function lunchAt(size: number, lunch: number) {
+  if (270 + lunch <= size) return 270
+  return Math.max(165, Math.floor((size - lunch) / 2))
+}
+
+/** The unpaid lunch of a stretch of work, or nothing when it is too short to have one. */
+export const usualLunch = (date: IsoDate, work: Range, terms: Terms) =>
+  usualPauses(date, work, terms).filter(({ kind }) => kind === 'lunch')
 
 /**
  * The pauses of an ordinary day, counted from the start of the shift: break at 2 h 30 min, lunch at
@@ -57,7 +67,12 @@ export function usualPauses(date: IsoDate, shift: Range, terms: Terms): Entry[] 
   const half = Math.floor(terms.breaks / 2)
   const pauses = [
     { slot: 'break-1', kind: 'break', at: 150, length: half },
-    { slot: 'lunch', kind: 'lunch', at: 270, length: hasLunch(shift) ? terms.lunch : 0 },
+    {
+      slot: 'lunch',
+      kind: 'lunch',
+      at: lunchAt(shift.end - shift.start, terms.lunch),
+      length: hasLunch(shift) ? terms.lunch : 0,
+    },
     { slot: 'break-2', kind: 'break', at: Math.max(420, 270 + terms.lunch), length: half },
   ] as const
   return pauses
