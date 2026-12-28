@@ -59,6 +59,8 @@ test('un aumento vale desde su fecha, o para todo si estaba mal puesto', async (
   await page.getByLabel('Hora normal').fill('260')
   await page.getByLabel(/Para todos los días/).check()
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  // Leaving the page before it has saved would lose the change.
+  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toHaveCount(0)
   await page.goto('/?dia=2026-12-16')
   await expect(dayPay(page)).toHaveText('RD$2,037')
 })
