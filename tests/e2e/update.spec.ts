@@ -39,6 +39,10 @@ test('una versión nueva avisa, y actualizar no pierde lo que se escribía', asy
   try {
     await openWithData(page, '/agregar?tipo=note')
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+    // Opened before the worker was ready, a page is not under its control, and then a new version
+    // takes over with nothing to ask. Everyone who comes back to the app starts from here.
+    await page.reload()
+    expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
     await page.getByLabel('Nota', { exact: true }).fill('A medio escribir')
 
     const index = join(folder, 'index.html')
